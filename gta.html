@@ -401,8 +401,19 @@ function cclear(c){var g=c.g;g.save();g.setTransform(1,0,0,1,0,0);g.clearRect(0,
 function fnt(sz,w,f){return (w||700)+' '+sz+'px '+(f||FNT)}
 function twV(g,s,sz,f){g.font=fnt(sz,700,f);return g.measureText(s).width}
 /* текст с тёмной обводкой */
-function txtV(g,s,x,y,sz,col,al,ol,f){g.font=fnt(sz,700,f);g.textAlign=al||'left';g.textBaseline='middle';g.lineJoin='round';g.miterLimit=2;
+/* текст с тёмной обводкой — оптимизация: каждая надпись рисуется один раз в картинку и дальше просто копируется
+   (обводка шрифта — одна из самых дорогих операций, раньше она делалась для каждой надписи в каждом кадре) */
+function txtRaw(g,s,x,y,sz,col,al,ol,f){g.font=fnt(sz,700,f);g.textAlign=al||'left';g.textBaseline='middle';g.lineJoin='round';g.miterLimit=2;
  if(ol!==false){g.lineWidth=Math.max(.6,sz*.24);g.strokeStyle=ol||'rgba(14,3,26,.92)';g.strokeText(s,x,y)}g.fillStyle=col;g.fillText(s,x,y)}
+var TXC=new Map();try{if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',function(){TXC.clear()})}catch(e){}
+function txtV(g,s,x,y,sz,col,al,ol,f){s=String(s);
+ if(typeof col!=='string'||(ol!=null&&ol!==false&&typeof ol!=='string')||!g.getTransform||!s){txtRaw(g,s,x,y,sz,col,al,ol,f);return}
+ var m=g.getTransform(),k=Math.round(Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d))*2)/2;if(!(k>0)||k>40){txtRaw(g,s,x,y,sz,col,al,ol,f);return}
+ var key=s+'|'+sz+'|'+col+'|'+(ol===false?0:ol||1)+'|'+(f||'')+'|'+k,e=TXC.get(key);
+ if(!e){if(TXC.size>500)TXC.clear();var q=measC();q.font=fnt(sz,700,f);var w=q.measureText(s).width,pad=sz*.4+2,W=w+pad*2,H=sz*1.6+pad*2,cv=document.createElement('canvas');
+  cv.width=Math.max(1,Math.ceil(W*k));cv.height=Math.max(1,Math.ceil(H*k));var c2=cv.getContext('2d');c2.setTransform(k,0,0,k,0,0);txtRaw(c2,s,pad,H/2,sz,col,'left',ol,f);
+  e={c:cv,w:w,W:W,H:H,p:pad};TXC.set(key,e)}
+ var a=al||'left',dx=a==='center'?-e.w/2:(a==='right'||a==='end')?-e.w:0;g.drawImage(e.c,x+dx-e.p,y-e.H/2,e.W,e.H)}
 function rr(g,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.arcTo(x+w,y,x+w,y+r,r);g.lineTo(x+w,y+h-r);g.arcTo(x+w,y+h,x+w-r,y+h,r);g.lineTo(x+r,y+h);g.arcTo(x,y+h,x,y+h-r,r);g.lineTo(x,y+r);g.arcTo(x,y,x+r,y,r);g.closePath()}
 function rgba(h,a){var c=hx(toHex(h));return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'}
 /* свечение: градиент рисуется один раз на цвет и дальше просто копируется (раньше создавался заново каждый кадр) */
@@ -1399,6 +1410,9 @@ function auInit(){if(AU.ctx)return true;var C=window.AudioContext||window.webkit
  rv.buffer=ir;var rg=c.createGain();rg.gain.value=.38;AU.mus.connect(comp);AU.mus.connect(rg);rg.connect(rv);rv.connect(comp);
  var n=32,re=new Float32Array(n),im=new Float32Array(n);for(var k=1;k<n;k++)im[k]=2/(k*Math.PI)*Math.sin(k*Math.PI*.25);AU.pw=c.createPeriodicWave(re,im);
  var b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.nz=b;return true}
+
+/* оптимизация: звук готовится заранее, а не в момент первого касания (раньше игра замирала на первом нажатии) */
+setTimeout(function(){try{auInit()}catch(e){}},1200);
 function tone(f,t,dur,vol,wave,slide){var c=AU.ctx,o=c.createOscillator(),g=c.createGain();
  if(wave==='pulse')o.setPeriodicWave(AU.pw);else o.type=wave;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.setValueAtTime(vol,t+Math.max(.01,dur-.03));g.gain.linearRampToValueAtTime(0,t+dur);

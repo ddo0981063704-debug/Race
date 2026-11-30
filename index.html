@@ -968,6 +968,9 @@ function auInit(){if(AU.ctx)return true;var C=window.AudioContext||window.webkit
  AU.master.connect(lo);lo.connect(hi);hi.connect(comp);comp.connect(c.destination);
  var n=32,re=new Float32Array(n),im=new Float32Array(n);for(var k=1;k<n;k++)im[k]=2/(k*Math.PI)*Math.sin(k*Math.PI*.25);AU.pw=c.createPeriodicWave(re,im);
  var b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.nz=b;return true}
+
+/* оптимизация: звук готовится заранее, а не в момент первого касания (раньше игра замирала на первом нажатии) */
+setTimeout(function(){try{auInit()}catch(e){}},1200);
 function tone(f,t,dur,vol,wave,slide){var c=AU.ctx,o=c.createOscillator(),g=c.createGain();
  if(wave==='pulse')o.setPeriodicWave(AU.pw);else o.type=wave;o.frequency.setValueAtTime(f,t);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t+dur);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.006);g.gain.setValueAtTime(vol,t+Math.max(.01,dur-.03));g.gain.linearRampToValueAtTime(0,t+dur);
