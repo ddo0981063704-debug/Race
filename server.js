@@ -1,5 +1,5 @@
 // Приёмник подарков TikTok LIVE для «Гонки подарков» и «Футбол-баттла».
-// Открывает меню выбора игры (/), гонку (/race), футбол (/ball), футбол GTA (/gta) и стену GTA (/wall) и передаёт в них подарки из эфира.
+// Открывает меню выбора игры (/), гонку (/race), футбол (/ball), футбол GTA (/gta), стену GTA (/wall) и гонку GTA (/racegta) и передаёт в них подарки из эфира.
 // Запуск: npm install && node server.js   (на Render всё делается само)
 const http = require('http');
 const fs = require('fs');
@@ -23,6 +23,7 @@ const BALL = path.join(__dirname, 'ball.html');
 const MENU = path.join(__dirname, 'menu.html');
 const GTA = path.join(__dirname, 'gta.html');
 const WALL = path.join(__dirname, 'wall.html');
+const RACEGTA = path.join(__dirname, 'racegta.html');
 const rooms = new Map();
 const cool = new Map(), fails = new Map(), block = new Map(); // время последней попытки и число неудач подряд (по нику) // ник → { clients, conn, state, retry, stop }
 
@@ -175,6 +176,13 @@ const server = http.createServer((req, res) => {
       res.end(buf);
     });
   }
+  if (url.pathname === '/racegta' || url.pathname === '/racegta/' || url.pathname === '/racegta.html') {
+    return fs.readFile(RACEGTA, (err, buf) => {
+      if (err) { res.writeHead(500); return res.end('racegta.html не найден рядом с server.js'); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(buf);
+    });
+  }
   if (url.pathname === '/wall' || url.pathname === '/wall/' || url.pathname === '/wall.html') {
     return fs.readFile(WALL, (err, buf) => {
       if (err) { res.writeHead(500); return res.end('wall.html не найден рядом с server.js'); }
@@ -199,4 +207,4 @@ const server = http.createServer((req, res) => {
   res.writeHead(404); res.end('not found');
 });
 
-server.listen(PORT, () => console.log('Меню: http://localhost:' + PORT + '   Гонка: /race   Футбол: /ball   Футбол GTA: /gta   Стена GTA: /wall'));
+server.listen(PORT, () => console.log('Меню: http://localhost:' + PORT + '   Гонка: /race   Футбол: /ball   Футбол GTA: /gta   Стена GTA: /wall   Гонка GTA: /racegta'));
