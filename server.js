@@ -153,6 +153,13 @@ const server = http.createServer((req, res) => {
       res.end(buf);
     });
   }
+  if (url.pathname === '/commentator.js') {
+    return fs.readFile(path.join(__dirname, 'commentator.js'), (err, buf) => {
+      if (err) { res.writeHead(404); return res.end('not found'); }
+      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(buf);
+    });
+  }
   if (url.pathname === '/ball' || url.pathname === '/ball/' || url.pathname === '/ball.html') {
     return fs.readFile(BALL, (err, buf) => {
       if (err) { res.writeHead(500); return res.end('ball.html не найден рядом с server.js'); }

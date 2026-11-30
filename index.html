@@ -170,6 +170,7 @@ html.app #fsb{display:none}
 @media(max-width:420px){h1{font-size:10px}h1 small{font-size:7px}.wbig{font-size:18px}}
 @media(prefers-reduced-motion:reduce){#cup,.wbig,#t1 tr:first-child td,#again{animation:none}}
 </style>
+<script src="/commentator.js"></script>
 </head>
 <body>
 
@@ -198,6 +199,8 @@ html.app #fsb{display:none}
     <button id="fsb" title="Во весь экран">⛶ Экран</button>
     <button id="menub" title="Выбор игры" onclick="location.href='/'">🏠 Меню</button>
   </div>
+  <h3>🎙 Комментатор</h3>
+  <div id="cmtset"></div>
   <h3>👤 Участники: фото и текст</h3>
   <p class="hint">Квадрат — фото участника (долгое нажатие — убрать фото). «Aa» — текст над очками.</p>
   <div id="sppl"></div>
@@ -759,6 +762,7 @@ function start(){
   document.getElementById('feed').innerHTML='';
   document.getElementById('ov').classList.remove('show');
   render();
+  if(window.CMT)CMT.ev('raceStart');
 }
 function render(){
   CARS.forEach(function(o,i){
@@ -780,6 +784,8 @@ function gift(user,car,points,label){
   f.insertAdjacentHTML('afterbegin','<div>'+esc(user)+' → '+CARS[car].name+' '+(label||'')+' +'+points+'</div>');
   render();
   fx(car,points,label,user);
+  if(window.CMT){CMT.ev('raceGift',{user:user,tier:points>=1500?3:points>=500?2:points>=150?1:0,team:CMT.team(car,LABELS[car])});
+   CMT.scores(pts,GOAL,CARS.map(function(_,i){return CMT.team(i,LABELS[i])}))}
 }
 window.addGift=function(o){
   var u=String(o.user||'Гость');
@@ -809,6 +815,7 @@ function finish(w){
     return '<tr><td>'+(k+1)+'</td><td>'+esc(x.n)+'</td><td>'+dotH(x.c)+''+(x.c+1)+'</td><td class="r">'+x.p.toLocaleString('ru-RU')+'</td></tr>';
   }).join('');
   showWin(w);sfxWin();
+  if(window.CMT)CMT.ev('raceWin',{team:CMT.team(w,LABELS[w]),top:Object.keys(donors).sort(function(a,b){return donors[b].pts-donors[a].pts})[0]});
   clearTimeout(autoRT);if(AUTOMODE)autoRT=setTimeout(function(){if(AUTOMODE){start();setAutoViewers(true)}},2000);
   document.getElementById('ov').classList.add('show');
 }
