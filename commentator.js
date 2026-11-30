@@ -12,53 +12,53 @@
   function save() { try { localStorage.setItem(KEY, JSON.stringify(CFG)); } catch (e) {} }
 
   /* ---------- фразы (то, что слышат зрители, — на английском) ---------- */
+  /* стиль: спокойный аналитик — только факты, без восклицаний и эмоциональных оценок */
   var P = {
-    race_start: ['And they\'re off! Send your gifts to push your favourite car!', 'Lights out and away we go! Who will you support?', 'The race is on! Every gift is a boost!'],
-    gift0_u: ['{u} gives {t} a boost!', 'Thanks {u}! {t} picks up speed.', '{u} backs {t}!', 'A push for {t} from {u}!'],
-    gift0: ['{t} gets a little push!', 'A boost for {t}!', '{t} moves up!'],
-    gift1_u: ['Nice one, {u}! {t} speeds up!', '{u} powers up {t}!', 'Great gift from {u} for {t}!'],
-    gift1: ['Nice boost for {t}!', '{t} is picking up the pace!'],
-    gift2_u: ['Big gift from {u}! {t} is flying!', 'Huge support from {u}! Go {t}!', '{u} sends {t} into turbo mode!'],
-    gift2: ['Big boost for {t}!', '{t} goes turbo!'],
-    gift3_u: ['WOW! Massive gift from {u}! {t} is on fire!', 'Unbelievable, {u}! {t} rockets forward!', 'What a legend, {u}! {t} is unstoppable!'],
-    gift3: ['WOW! {t} rockets forward!', 'A massive boost for {t}!'],
-    lead: ['{t} takes the lead!', 'Overtake! {t} is in front now!', '{t} moves into first place!', 'Change at the top! {t} leads!'],
-    close: ['It\'s neck and neck between {t} and {o}!', 'So close! {t} and {o} side by side!', 'Nothing between {t} and {o}!'],
-    half: ['{t} is halfway there!', 'Halfway for {t}!'],
-    near: ['{t} is almost there! One more push!', '{t} can smell the finish! Keep sending gifts!'],
-    race_win: ['{t} wins the race! What a finish!', 'Victory for {t}! Incredible race!', '{t} crosses the line first! Champions!'],
-    top: ['Biggest supporter: {u}! Thank you!', 'Huge thanks to {u}, our top supporter!'],
-    thanks: ['Thank you all for the gifts!', 'Thanks everyone! Let\'s go again!'],
+    race_start: ['The race has started. Gifts move the cars forward.', 'Race underway. Each gift adds points to a car.', 'The race begins. Support your car with gifts.'],
+    gift0_u: ['{u} sends a gift to {t}.', '{u} supports {t}.', 'A gift from {u} for {t}.'],
+    gift0: ['{t} receives a gift.', 'Points added for {t}.'],
+    gift1_u: ['{u} sends a medium gift to {t}.', '{t} gains points from {u}.', '{u} adds a boost for {t}.'],
+    gift1: ['{t} receives a boost.', '{t} gains ground.'],
+    gift2_u: ['{u} sends a large gift to {t}.', 'A large gift from {u}. {t} moves up.', '{u} gives {t} a significant boost.'],
+    gift2: ['A large gift for {t}.', '{t} receives a significant boost.'],
+    gift3_u: ['{u} sends the top gift to {t}. A major gain.', 'The largest gift so far, from {u}, for {t}.', '{u} gives {t} a major boost.'],
+    gift3: ['{t} receives a major boost.', 'A top gift for {t}.'],
+    lead: ['{t} is now in the lead.', '{t} moves into first place.', 'Change at the top. {t} leads.', '{t} overtakes and leads the race.'],
+    close: ['{t} and {o} are level.', 'Very little separates {t} and {o}.', '{t} and {o} are close on points.'],
+    half: ['{t} has reached the halfway mark.', '{t} is halfway to the goal.'],
+    near: ['{t} is close to the finish.', '{t} needs only a few more points.'],
+    race_win: ['{t} wins the race.', 'The race is over. {t} finishes first.', '{t} crosses the line in first place.'],
+    top: ['Top supporter: {u}.', 'The biggest contribution came from {u}.'],
+    thanks: ['Thank you for the gifts.', 'Thanks to everyone who took part.'],
 
-    match_start: ['Welcome to the battle! Round one, kick off!', 'Let the battle begin! Round one!', 'Kick off! Send gifts to help your player score!'],
-    round2: ['Round two! Let\'s go!', 'Here comes round two!'],
-    round3: ['Final round! Everything on the line!', 'Round three! This decides it all!'],
-    ball0_u: ['{u} sends a ball to {t}!', '{t} gets a ball from {u}!', 'Thanks {u}! {t} shoots!'],
-    ball0: ['{t} takes a shot!', 'Another ball for {t}!'],
-    ball1_u: ['Fire ball from {u}! {t} shoots!', '{u} lights it up for {t}!', 'Blazing shot for {t}, thanks to {u}!'],
-    ball1: ['Fire ball for {t}!', '{t} with a blazing shot!'],
-    ball2_u: ['GOLDEN BALL! {u} goes big for {t}!', 'Massive golden ball from {u}! Go {t}!', 'What a gift, {u}! The golden ball for {t}!'],
-    ball2: ['GOLDEN BALL for {t}!', 'The golden ball is coming!'],
-    combo: ['{u} with a combo of {n}!', 'Combo times {n} from {u}!', '{n} balls in a row from {u}!'],
-    boom: ['BOOM! What a shot!', 'Straight in! Massive!', 'Right into the basket!'],
-    min1: ['One minute left!', 'Sixty seconds to go!'],
-    sec10: ['Ten seconds! Hurry up!', 'Ten seconds left! Last chance!'],
-    timeup: ['Time\'s up!', 'And that\'s the whistle!'],
-    round_win: ['{t} wins round {r}! The score is {a} to {b}.', 'Round {r} goes to {t}! {a} to {b}.'],
-    round_draw: ['Round {r} ends in a draw!', 'A draw in round {r}!'],
-    match_win: ['{t} wins the match! What a battle!', 'Champions! {t} takes the match!', 'It\'s over! {t} wins!'],
-    match_draw: ['It\'s a draw! What a battle!', 'The match ends in a draw!'],
+    match_start: ['The match has started. Round one.', 'Round one begins. Gifts help your player score.', 'Kick-off. Round one is underway.'],
+    round2: ['Round two begins.', 'Round two is underway.'],
+    round3: ['Final round. This one decides the match.', 'Round three begins. It decides the match.'],
+    ball0_u: ['{u} sends a ball to {t}.', '{t} receives a ball from {u}.', '{t} takes a shot, thanks to {u}.'],
+    ball0: ['{t} takes a shot.', 'Another ball for {t}.'],
+    ball1_u: ['{u} sends a fire ball to {t}.', 'A fire ball for {t}, from {u}.'],
+    ball1: ['A fire ball for {t}.', '{t} shoots a fire ball.'],
+    ball2_u: ['{u} sends the golden ball to {t}.', 'The golden ball goes to {t}, from {u}.'],
+    ball2: ['The golden ball goes to {t}.', '{t} receives the golden ball.'],
+    combo: ['{u} sends a combo of {n}.', 'A combo of {n} from {u}.', '{n} balls in a row from {u}.'],
+    boom: ['A clean shot into the basket.', 'That one goes straight in.', 'Shot on target.'],
+    min1: ['One minute remaining.', 'Sixty seconds left in the round.'],
+    sec10: ['Ten seconds remaining.', 'Ten seconds left.'],
+    timeup: ['Time is up.', 'The round is over.'],
+    round_win: ['{t} wins round {r}. The score is {a} to {b}.', 'Round {r} goes to {t}. {a} to {b}.'],
+    round_draw: ['Round {r} ends in a draw.', 'Round {r} is a draw.'],
+    match_win: ['{t} wins the match.', 'The match is over. {t} is the winner.', '{t} takes the match.'],
+    match_draw: ['The match ends in a draw.', 'A draw. Neither side wins the match.'],
 
-    wall_start: ['Welcome to the wall battle! Round one, push!', 'Let the push begin! Send gifts to move the wall!', 'Round one! Who will push the wall all the way?'],
-    push0_u: ['{u} helps {t} push!', 'Thanks {u}! {t} pushes harder!', 'A push for {t} from {u}!'],
-    push0: ['{t} pushes the wall!', 'A little push for {t}!'],
-    push1_u: ['Power push from {u}! {t} moves the wall!', '{u} fires up {t}!', 'Big shove for {t}, thanks to {u}!'],
-    push1: ['Power push for {t}!', '{t} is gaining ground!'],
-    push2_u: ['MEGA PUSH! {u} goes big for {t}!', 'Massive gift from {u}! {t} smashes the wall forward!', 'What a gift, {u}! {t} is unstoppable!'],
-    push2: ['MEGA PUSH for {t}!', '{t} slams the wall!'],
-    push_out: ['{t} pushes {o} right out of the screen!', 'Out you go! {t} shoves {o} away!', 'And {o} is gone! {t} wins the push!']
+    wall_start: ['The wall battle has started. Round one.', 'Round one begins. Gifts push the wall.', 'The push begins. Send gifts to move the wall.'],
+    push0_u: ['{u} helps {t} push.', '{t} pushes, thanks to {u}.', 'A push for {t} from {u}.'],
+    push0: ['{t} pushes the wall.', 'A small push for {t}.'],
+    push1_u: ['{u} gives {t} a strong push.', '{t} moves the wall, thanks to {u}.'],
+    push1: ['A strong push for {t}.', '{t} gains ground.'],
+    push2_u: ['{u} sends the top gift. {t} makes a powerful push.', 'A powerful push for {t}, from {u}.'],
+    push2: ['A powerful push for {t}.', '{t} moves the wall a long way.'],
+    push_out: ['{t} pushes {o} out of the screen.', '{o} is pushed out. {t} wins the push.', '{t} wins the push against {o}.']
   };
-  P.hype = ['Oh yes!', 'Come on!', 'Oh wow!', 'Here we go!', 'Yes, yes, yes!', 'Look at that!', 'Oh my goodness!', 'Incredible!'];
   var lastIdx = {};
   function pick(key) { var a = P[key]; if (!a) return ''; var i, n = 0; do { i = Math.floor(Math.random() * a.length); n++; } while (a.length > 1 && i === lastIdx[key] && n < 5); lastIdx[key] = i; return a[i]; }
   function fill(s, d) { return s.replace(/\{(\w)\}/g, function (_, k) { return d[k] != null ? d[k] : ''; }); }
@@ -89,9 +89,6 @@
       if (cur || Q.length) { if (prio === 0) return; if (Q.length >= 2) return; }
       lastAt[prio] = now; lastAt[0] = Math.max(lastAt[0], now);
     }
-    /* живые выкрики перед крупными подарками */
-    if (prio >= 2 && CFG.emo !== false && Math.random() < .55 && /gift|ball|push|boost|turbo|shot|rocket|fire|slam|smash/i.test(text) && !/Welcome|Round|wins|draw|Hello|Send|Kick off|begin|away we go|race is on/i.test(text))
-      text = pick('hype') + ' ' + text;
     if (prio >= 3) { Q = []; stop(); }
     else if (prio >= 2) { Q = Q.filter(function (x) { return x.p >= 2; }); if (Q.length >= 3) Q.shift(); }
     Q.push({ t: text, p: prio, at: now });
@@ -122,7 +119,7 @@
   function nctx() { if (NEU.ctx) return NEU.ctx; var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { NEU.ctx = new C(); } catch (e) { return null; } return NEU.ctx; }
   function nUnlock() { var c = nctx(); if (!c) return; if (c.state !== 'running' && c.state !== 'interrupted') { try { c.resume(); } catch (e) {} }
     try { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} }
-  function excite(it) { return CFG.emo === false ? 0 : Math.min(3, (it.p | 0) + (/WOW|MEGA|GOLDEN|BOOM|Unbelievable|Massive|legend|unstoppable|Champions|wins|Victory/i.test(it.t) ? 1 : 0)); }
+  function excite(it) { return 0; /* спокойная подача: без «выкриков» */ return CFG.emo === false ? 0 : Math.min(3, (it.p | 0) + (/WOW|MEGA|GOLDEN|BOOM|Unbelievable|Massive|legend|unstoppable|Champions|wins|Victory/i.test(it.t) ? 1 : 0)); }
   /* интонацию «выкрика» по каждому восклицанию строит сервер; сюда передаём силу эмоции x (0–3) */
   function nURL(it) { var r = Math.round(((+CFG.rate || 1) - 1) * 100), p = Math.round(((+CFG.pitch || 1) - 1) * 40);
     return '/tts?v=' + encodeURIComponent(String(CFG.voice).slice(2)) + '&x=' + excite(it) + '&r=' + r + '&p=' + p + '&t=' + encodeURIComponent(it.t); }
@@ -341,7 +338,7 @@
     el.querySelector('#cmtTest').onclick = function () { unlock(); test(); };
     fillVoices(); ui(); diag();
   }
-  function test() { var was = CFG.on; CFG.on = true; Q = []; stop(); say('Hello everyone! Welcome to the live battle. Send your gifts and let\'s go!', 3); CFG.on = was; }
+  function test() { var was = CFG.on; CFG.on = true; Q = []; stop(); say('Hello everyone. Welcome to the live battle. Send gifts to support your side.', 3); CFG.on = was; }
 
   window.CMT = { ev: ev, scores: scores, reset: reset, say: say, mount: mount, team: teamName, cfg: CFG };
   document.addEventListener('DOMContentLoaded', function () { mount(document.getElementById('cmtset')); });
