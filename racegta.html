@@ -1290,8 +1290,15 @@ var UNL=null;
 function silentWav(){var n=800,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=function(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
-function audioUnlock(){if(!AU.on)return;
- try{if(!USE_EL&&!UNL){UNL=new Audio(silentWav());UNL.loop=true;UNL.setAttribute('playsinline','');UNL.volume=.01}if(UNL){var pr=UNL.play();if(pr&&pr.catch)pr.catch(function(){})}}catch(e){}
+/* оптимизация: раньше КАЖДОЕ касание экрана заново «будило» звук (3 раза за нажатие). Если звук занят другим приложением
+ (например, эфиром TikTok на этом же iPhone), каждая такая попытка подвешивала экран. Теперь — только когда звук реально
+ не работает, не чаще раза в 4 секунды, и не трогаем его, пока iPhone сам держит паузу (state 'interrupted'). */
+var AU_TRY=0;function auNeed(){if(!AU.on)return false;if(AU.ctx&&AU.ctx.state==='interrupted')return false;
+ var melOk=!MEL||!MEL._u||!MEL.paused||(typeof melWant==='function'&&!melWant());
+ var ok=AU.ctx&&AU.ctx.state==='running'&&AU.timer&&(!UNL||!UNL.paused)&&melOk;if(ok)return false;
+ var n=Date.now();if(AU.ctx&&n-AU_TRY<4000)return false;AU_TRY=n;return true}
+function audioUnlock(){if(!auNeed())return;
+ try{if(!USE_EL&&!UNL){UNL=new Audio(silentWav());UNL.loop=true;UNL.setAttribute('playsinline','');UNL.volume=.01}if(UNL&&UNL.paused){var pr=UNL.play();if(pr&&pr.catch)pr.catch(function(){})}}catch(e){}
  if(!auInit())return;var c=AU.ctx;
  if(c.state!=='running'){try{c.resume()}catch(e){}}
  try{var src=c.createBufferSource();src.buffer=c.createBuffer(1,1,22050);src.connect(c.destination);src.start(0)}catch(e){}
@@ -1322,13 +1329,16 @@ function melSync(force){if(!USE_EL||!MEL)return;var now=performance.now();if(!fo
  var url=MLOOP[MUSST];if(url&&MEL._u!==url){MEL._u=url;MEL.src=url;MEL.loop=true;MEL.volume=1;if(melWant()){var p=MEL.play();if(p&&p.catch)p.catch(function(){})}return}
  if(!url){renderLoop(MUSST);return}
  if(melWant()){if(MEL.paused){var p2=MEL.play();if(p2&&p2.catch)p2.catch(function(){})}}else if(!MEL.paused)MEL.pause()}
-function melGesture(){if(!USE_EL||!AU.on)return;if(!MEL){MEL=new Audio();MEL.setAttribute('playsinline','');MEL.loop=true;MEL.preload='auto';MEL._u=MLOOP[MUSST]||'';MEL.src=MEL._u||silentWav()}
+/* оптимизация: музыку не перезапускаем на каждом касании — только если она реально стоит, и не чаще раза в 4 с */
+var MEL_TRY=0;function melGesture(){if(!USE_EL||!AU.on)return;
+ if(MEL){if((!MEL.paused||!melWant())&&MEL._u===(MLOOP[MUSST]||MEL._u))return;var n=Date.now();if(n-MEL_TRY<4000)return;MEL_TRY=n}
+ if(!MEL){MEL=new Audio();MEL.setAttribute('playsinline','');MEL.loop=true;MEL.preload='auto';MEL._u=MLOOP[MUSST]||'';MEL.src=MEL._u||silentWav()}
  if(melWant()){var p=MEL.play();if(p&&p.catch)p.catch(function(){})}melSync(true)}
 ['touchend','click','keydown','pointerup'].forEach(function(ev){document.addEventListener(ev,melGesture,{passive:true})});
 setTimeout(function(){renderLoop(MUSST)},400);
 setInterval(function(){melSync(false)},300);
 
-document.addEventListener('pointerdown',function(){if(AU.on&&AU.ctx&&AU.ctx.state!=='running')AU.ctx.resume()},{passive:true});
+/* (лишний вызов на каждое касание убран — всё делает audioUnlock) */
 document.addEventListener('visibilitychange',function(){if(!AU.ctx)return;if(document.hidden)AU.ctx.suspend();else if(AU.on){AU.ctx.resume();if(UNL&&!USE_EL)UNL.play().catch(function(){})}});
 /* размер трассы и кнопок */
 (function(){var de=document.documentElement,tr=document.getElementById('trkr'),tv=document.getElementById('trkv'),br=document.getElementById('btnr'),bv=document.getElementById('btnv'),th=0,bs=100;

@@ -998,7 +998,9 @@ function musicUI(){var b=document.getElementById('mub');b.classList.toggle('off'
 document.getElementById('mub').onclick=function(e){e.stopPropagation();AU.on=!AU.on;try{localStorage.setItem('raceMusic',AU.on?'1':'0')}catch(x){}musicUI();
  if(AU.on){musicStart();if(over)AU.mode='win'}else{musicStop();if(AU.ctx)AU.ctx.suspend()}};
 musicUI();
-['pointerdown','touchend','keydown'].forEach(function(ev){document.addEventListener(ev,function(){if(AU.on&&!AU.timer)musicStart();else if(AU.on&&AU.ctx&&AU.ctx.state!=='running')AU.ctx.resume()},{passive:true})});
+/* оптимизация: звук «будим» только если он реально не работает и не чаще раза в 4 с (раньше — на каждое касание, что подвешивало экран) */
+var AU_TRY=0;['pointerdown','touchend','keydown'].forEach(function(ev){document.addEventListener(ev,function(){if(!AU.on)return;if(!AU.timer){musicStart();return}
+ if(!AU.ctx||AU.ctx.state==='running'||AU.ctx.state==='interrupted')return;var n=Date.now();if(n-AU_TRY<4000)return;AU_TRY=n;AU.ctx.resume()},{passive:true})});
 document.addEventListener('visibilitychange',function(){if(!AU.ctx)return;if(document.hidden)AU.ctx.suspend();else if(AU.on)AU.ctx.resume()});
 
 /* иконки участников над трассой (HTML — фото чёткие) */

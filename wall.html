@@ -1510,14 +1510,20 @@ var UNL=null;
 function silentWav(){var n=800,b=new ArrayBuffer(44+n*2),v=new DataView(b),w=function(o,s){for(var i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}))}
-function audioUnlock(){if(!AU.on)return;
- try{if(!UNL){UNL=new Audio(silentWav());UNL.loop=true;UNL.setAttribute('playsinline','');UNL.volume=.01}var pr=UNL.play();if(pr&&pr.catch)pr.catch(function(){})}catch(e){}
+/* оптимизация: раньше КАЖДОЕ касание экрана заново «будило» звук (3 раза за нажатие). Если звук занят другим приложением
+ (например, эфиром TikTok на этом же iPhone), каждая такая попытка подвешивала экран. Теперь — только когда звук реально
+ не работает, не чаще раза в 4 секунды, и не трогаем его, пока iPhone сам держит паузу (state 'interrupted'). */
+var AU_TRY=0;function auNeed(){if(!AU.on)return false;if(AU.ctx&&AU.ctx.state==='interrupted')return false;
+ var ok=AU.ctx&&AU.ctx.state==='running'&&AU.timer&&(typeof UNL==='undefined'||!UNL||!UNL.paused);if(ok)return false;
+ var n=Date.now();if(AU.ctx&&n-AU_TRY<4000)return false;AU_TRY=n;return true}
+function audioUnlock(){if(!auNeed())return;
+ try{if(!UNL){UNL=new Audio(silentWav());UNL.loop=true;UNL.setAttribute('playsinline','');UNL.volume=.01}var pr=UNL.paused?UNL.play():null;if(pr&&pr.catch)pr.catch(function(){})}catch(e){}
  if(!auInit())return;var c=AU.ctx;
  if(c.state!=='running'){try{c.resume()}catch(e){}}
  try{var src=c.createBufferSource();src.buffer=c.createBuffer(1,1,22050);src.connect(c.destination);src.start(0)}catch(e){}
  if(!AU.timer)musicStart()}
 ['touchend','click','keydown','pointerup'].forEach(function(ev){document.addEventListener(ev,audioUnlock,{passive:true})});
-document.addEventListener('pointerdown',function(){if(AU.on&&AU.ctx&&AU.ctx.state!=='running')AU.ctx.resume()},{passive:true});
+/* (лишний вызов на каждое касание убран — всё делает audioUnlock) */
 document.addEventListener('visibilitychange',function(){if(!AU.ctx)return;if(document.hidden)AU.ctx.suspend();else if(AU.on){AU.ctx.resume();if(UNL)UNL.play().catch(function(){})}});
 
 icBuild();for(var ii=0;ii<2;ii++)icUI(ii);
