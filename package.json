@@ -11,6 +11,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "tiktok-live-connector": "^2.4.4"
+    "tiktok-live-connector": "^2.4.4",
+    "ws": "^8.18.0"
   }
 }

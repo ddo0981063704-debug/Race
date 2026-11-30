@@ -7,6 +7,8 @@
   var KEY = 'cmtCfg', UI = {};
   var CFG = { on: true, freq: 2, vol: 1, rate: 1.05, pitch: 1, voice: '' };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in sv) CFG[k] = sv[k]; } catch (e) {}
+  /* по умолчанию — живой нейросетевой голос (голос iPhone остаётся запасным и выбирается в списке) */
+  if (!CFG.nv) { CFG.nv = 1; CFG.voice = 'n:en-US-GuyNeural'; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(CFG)); } catch (e) {} }
 
   /* ---------- фразы (то, что слышат зрители, — на английском) ---------- */
@@ -79,7 +81,7 @@
   var Q = [], cur = null, tok = 0, lastAt = { 0: 0, 1: 0 }, wd = null;
   var GAP = { 1: [Infinity, 8000], 2: [6000, 3000], 3: [2500, 1000] }; /* [приоритет 0, приоритет 1] в мс */
   function say(text, prio) {
-    if (!CFG.on || !S || !U || !text) return;
+    if (!CFG.on || !text || (!(S && U) && !isNeural())) return;
     prio = prio | 0; var now = Date.now();
     if (prio <= 1) {
       var g = GAP[CFG.freq] || GAP[2];
@@ -88,7 +90,7 @@
       lastAt[prio] = now; lastAt[0] = Math.max(lastAt[0], now);
     }
     /* живые выкрики перед крупными подарками */
-    if (prio >= 2 && CFG.emo !== false && Math.random() < .55 && /gift|ball|push|boost|turbo|shot|rocket|fire|slam|smash/i.test(text) && !/Welcome|Round|wins|draw|Hello/i.test(text))
+    if (prio >= 2 && CFG.emo !== false && Math.random() < .55 && /gift|ball|push|boost|turbo|shot|rocket|fire|slam|smash/i.test(text) && !/Welcome|Round|wins|draw|Hello|Send|Kick off|begin|away we go|race is on/i.test(text))
       text = pick('hype') + ' ' + text;
     if (prio >= 3) { Q = []; stop(); }
     else if (prio >= 2) { Q = Q.filter(function (x) { return x.p >= 2; }); if (Q.length >= 3) Q.shift(); }
@@ -96,7 +98,7 @@
     Q.sort(function (a, b) { return b.p - a.p || a.at - b.at; });
     if (!cur) next();
   }
-  function stop() { tok++; cur = null; clearTimeout(wd); cancelSpeech(); duck(false); }
+  function stop() { tok++; cur = null; clearTimeout(wd); if (NEU.src) { try { NEU.src.onended = null; NEU.src.stop(); } catch (e) {} NEU.src = null; } cancelSpeech(); duck(false); }
   /* iPhone (Safari) капризен с речью — обходим известные ошибки:
      1) speak() сразу после cancel() молча теряется → после отмены ждём ~150 мс;
      2) речь иногда «зависает на паузе» → перед каждой фразой resume();
@@ -114,13 +116,54 @@
     if (wait > 0) { wd = setTimeout(function () { if (my === tok) speakNow(it, my, 0); }, wait); return; }
     speakNow(it, my, 0);
   }
+  /* ---------- нейросетевой голос (через наш сервер /tts) ---------- */
+  var NEU = { ctx: null, src: null, fail: 0, off: 0, cache: new Map(), tryAt: 0 };
+  function isNeural() { return String(CFG.voice || '').indexOf('n:') === 0; }
+  function nctx() { if (NEU.ctx) return NEU.ctx; var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; try { NEU.ctx = new C(); } catch (e) { return null; } return NEU.ctx; }
+  function nUnlock() { var c = nctx(); if (!c) return; if (c.state !== 'running' && c.state !== 'interrupted') { try { c.resume(); } catch (e) {} }
+    try { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} }
+  function excite(it) { return CFG.emo === false ? 0 : Math.min(3, (it.p | 0) + (/WOW|MEGA|GOLDEN|BOOM|Unbelievable|Massive|legend|unstoppable|Champions|wins|Victory/i.test(it.t) ? 1 : 0)); }
+  function nURL(it) { var e = excite(it), r = Math.round(((+CFG.rate || 1) - 1) * 100 + e * 6), p = Math.round(((+CFG.pitch || 1) - 1) * 40 + e * 5);
+    return '/tts?v=' + encodeURIComponent(String(CFG.voice).slice(2)) + '&r=' + r + '&p=' + p + '&t=' + encodeURIComponent(it.t); }
+  function nBuf(url) {
+    var h = NEU.cache.get(url); if (h) return h;
+    var c = nctx(); if (!c) return Promise.reject(new Error('no audio'));
+    var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); }, 6000);
+    h = fetch(url, ctl ? { signal: ctl.signal } : {}).then(function (r) { clearTimeout(t); if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (res, rej) { try { var p = c.decodeAudioData(ab, res, rej); if (p && p.catch) p.catch(rej); } catch (e) { rej(e); } }); });
+    h.catch(function () { NEU.cache.delete(url); });
+    NEU.cache.set(url, h); if (NEU.cache.size > 80) NEU.cache.delete(NEU.cache.keys().next().value);
+    return h;
+  }
   function speakNow(it, my, retry) {
+    if (isNeural() && Date.now() > NEU.off && nctx()) return speakNeural(it, my);
+    speakBrowser(it, my, retry);
+  }
+  function speakNeural(it, my) {
+    var done = function () { if (my !== tok) return; cur = null; clearTimeout(wd); NEU.src = null; setTimeout(next, 120); };
+    clearTimeout(wd);
+    nBuf(nURL(it)).then(function (buf) {
+      if (my !== tok) return;
+      var c = NEU.ctx; if (c.state !== 'running') { try { c.resume(); } catch (e) {} }
+      if (c.state !== 'running') throw new Error('звук не включён — коснитесь экрана');
+      var src = c.createBufferSource(), g = c.createGain(); g.gain.value = Math.max(0, Math.min(1, +CFG.vol)) * 1.15;
+      src.buffer = buf; src.connect(g); g.connect(c.destination); src.onended = done; NEU.src = src; src.start(0);
+      NEU.fail = 0; DIAG.ok++; DIAG.err = ''; diag();
+      wd = setTimeout(done, buf.duration * 1000 + 1500);
+    }).catch(function (e) {
+      if (my !== tok) return;
+      DIAG.err = 'живой голос: ' + ((e && e.message) || 'нет ответа'); diag();
+      if (++NEU.fail >= 3) { NEU.off = Date.now() + 3 * 60000; NEU.fail = 0; }
+      speakBrowser(it, my, 1); /* запасной вариант — голос iPhone */
+    });
+  }
+  function speakBrowser(it, my, retry) {
+    if (!S || !U) { cur = null; setTimeout(next, 150); return; }
     var u = new U(it.t), v = getVoice(), started = false;
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
     u.volume = Math.max(0, Math.min(1, +CFG.vol));
     /* эмоции: чем важнее событие, тем выше и быстрее голос; плюс лёгкий разброс, чтобы фразы не звучали одинаково */
-    var e = Math.min(3, (it.p | 0) + (/WOW|MEGA|GOLDEN|BOOM|Unbelievable|Massive|legend|unstoppable|Champions|wins|Victory/i.test(it.t) ? 1 : 0));
-    if (CFG.emo === false) e = 0;
+    var e = excite(it);
     u.rate = Math.max(.5, Math.min(2, (+CFG.rate || 1) * (1 + e * .045 + (Math.random() - .5) * .05)));
     u.pitch = Math.max(.5, Math.min(2, (+CFG.pitch || 1) * (.97 + e * .09 + (Math.random() - .5) * .08)));
     var done = function () { if (my !== tok) return; cur = null; clearTimeout(wd); keep = null; setTimeout(next, 150); };
@@ -135,8 +178,7 @@
       if (my !== tok || started) return;
       cancelSpeech();
       if (!retry) {
-        try { if (navigator.audioSession && navigator.audioSession.type !== 'auto') navigator.audioSession.type = 'auto'; } catch (e) {}
-        setTimeout(function () { if (my === tok) speakNow(it, my, 1); }, 200); return;
+        setTimeout(function () { if (my === tok) speakBrowser(it, my, 1); }, 200); return;
       }
       DIAG.fail++; DIAG.err = DIAG.err || 'не запустилась'; diag(); done();
     }, 2500);
@@ -179,6 +221,7 @@
   /* iPhone: речь разрешается только после первого касания экрана */
   var unlocked = false;
   function unlock() {
+    if (NEU.ctx ? (NEU.ctx.state !== 'running' && NEU.ctx.state !== 'interrupted' && Date.now() - NEU.tryAt > 4000) : isNeural()) { NEU.tryAt = Date.now(); nUnlock(); }
     if (unlocked || !S || !U) return; unlocked = true;
     try { if (S.paused) S.resume(); var u = new U(' '); u.volume = 0; u.lang = 'en-US'; keep = keep || u; S.speak(u); } catch (e) {}
     loadVoices();
@@ -251,9 +294,15 @@
   /* ---------- блок настроек (на русском) ---------- */
   function fillVoices() {
     var s = UI.sel; if (!s) return;
-    var h = '<option value="">Авто (лучший английский)</option>';
+    var NV = [['en-US-GuyNeural','Guy — спортивный ведущий (США)'],['en-US-AndrewNeural','Andrew — тёплый (США)'],['en-US-BrianNeural','Brian — бодрый (США)'],
+      ['en-US-ChristopherNeural','Christopher — уверенный (США)'],['en-US-EricNeural','Eric (США)'],['en-US-RogerNeural','Roger (США)'],['en-GB-RyanNeural','Ryan — британский'],
+      ['en-GB-ThomasNeural','Thomas — британский'],['en-AU-WilliamNeural','William — австралийский'],['en-US-AriaNeural','Aria — женский (США)'],
+      ['en-US-JennyNeural','Jenny — женский (США)'],['en-US-AvaNeural','Ava — женский (США)'],['en-US-EmmaNeural','Emma — женский (США)']];
+    var h = '<optgroup label="🔥 Живые голоса (нейросеть, нужен интернет)">';
+    NV.forEach(function (v) { h += '<option value="n:' + v[0] + '"' + (CFG.voice === 'n:' + v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; });
+    h += '</optgroup><optgroup label="Голос телефона"><option value=""' + (CFG.voice ? '' : ' selected') + '>Авто (лучший английский)</option>';
     VS.forEach(function (v) { h += '<option value="' + String(v.voiceURI).replace(/"/g, '&quot;') + '"' + (CFG.voice === v.voiceURI ? ' selected' : '') + '>' + v.name.replace(/</g, '') + ' (' + v.lang + ')</option>'; });
-    s.innerHTML = h;
+    s.innerHTML = h + "</optgroup>";
   }
   function mount(el) {
     if (!el) return;
