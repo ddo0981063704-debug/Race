@@ -1149,9 +1149,11 @@ function auInit(){if(AU.ctx)return true;var C=window.AudioContext||window.webkit
  var lo=c.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=180;lo.gain.value=7;var hi=c.createBiquadFilter();hi.type='lowpass';hi.frequency.value=4200;hi.Q.value=.5;
  AU.master.connect(lo);lo.connect(hi);hi.connect(comp);comp.connect(c.destination);
  /* отдельная шина для оркестровой музыки: сухой звук + зал (реверберация) */
- AU.mus=c.createGain();AU.mus.gain.value=.6;var rv=c.createConvolver(),L=Math.floor(c.sampleRate*1.5),ir=c.createBuffer(2,L,c.sampleRate);
+ AU.mus=c.createGain();AU.mus.gain.value=.6;AU.mus.connect(comp);
+ /* оптимизация: музыка здесь уже играет записанным треком, живое эхо зала только грузило телефон; живое эхо — только если телефон не умеет записывать звук */
+ if(!USE_EL){var rv=c.createConvolver(),L=Math.floor(c.sampleRate*1.5),ir=c.createBuffer(2,L,c.sampleRate);
  for(var ch=0;ch<2;ch++){var dd=ir.getChannelData(ch);for(var q=0;q<L;q++)dd[q]=(Math.random()*2-1)*Math.pow(1-q/L,2.2)}
- rv.buffer=ir;var rg=c.createGain();rg.gain.value=.38;AU.mus.connect(comp);AU.mus.connect(rg);rg.connect(rv);rv.connect(comp);
+ rv.buffer=ir;var rg=c.createGain();rg.gain.value=.38;AU.mus.connect(rg);rg.connect(rv);rv.connect(comp)}
  var n=32,re=new Float32Array(n),im=new Float32Array(n);for(var k=1;k<n;k++)im[k]=2/(k*Math.PI)*Math.sin(k*Math.PI*.25);AU.pw=c.createPeriodicWave(re,im);
  var b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.nz=b;return true}
 

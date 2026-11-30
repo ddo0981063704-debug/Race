@@ -1328,15 +1328,18 @@ var E_ROOT=[45,41,48,43,45,41,40,40],E_CH=[[57,60,64],[53,57,60],[55,60,64],[55,
 var T_ROOT=[45,45,41,41,46,46,40,40],T_CH=[[57,60,64],[57,60,64],[53,57,60],[53,57,60],[53,58,62],[53,58,62],[56,59,64],[56,59,64]];
 var GALLOP=[1,0,1,1,1,0,1,1,1,0,1,1,1,0,1,1];
 function mf(m){return 440*Math.pow(2,(m-69)/12)}
+var MB_OK=!!(window.OfflineAudioContext||window.webkitOfflineAudioContext);
 function auInit(){if(AU.ctx)return true;var C=window.AudioContext||window.webkitAudioContext;if(!C)return false;
  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
  var c=AU.ctx=new C();AU.master=c.createGain();AU.master.gain.value=.5;var comp=c.createDynamicsCompressor();
  var lo=c.createBiquadFilter();lo.type='lowshelf';lo.frequency.value=180;lo.gain.value=7;var hi=c.createBiquadFilter();hi.type='lowpass';hi.frequency.value=4200;hi.Q.value=.5;
  AU.master.connect(lo);lo.connect(hi);hi.connect(comp);comp.connect(c.destination);
  /* отдельная шина для оркестровой музыки: сухой звук + зал (реверберация) */
- AU.mus=c.createGain();AU.mus.gain.value=.6;var rv=c.createConvolver(),L=Math.floor(c.sampleRate*1.5),ir=c.createBuffer(2,L,c.sampleRate);
+ AU.mus=c.createGain();AU.mus.gain.value=.6;AU.mus.connect(comp);
+ /* оптимизация: «эхо зала» теперь заранее вшито в записанную музыку; живое эхо — только если телефон не умеет записывать звук */
+ if(!MB_OK){var rv=c.createConvolver(),L=Math.floor(c.sampleRate*1.5),ir=c.createBuffer(2,L,c.sampleRate);
  for(var ch=0;ch<2;ch++){var dd=ir.getChannelData(ch);for(var q=0;q<L;q++)dd[q]=(Math.random()*2-1)*Math.pow(1-q/L,2.2)}
- rv.buffer=ir;var rg=c.createGain();rg.gain.value=.38;AU.mus.connect(comp);AU.mus.connect(rg);rg.connect(rv);rv.connect(comp);
+ rv.buffer=ir;var rg=c.createGain();rg.gain.value=.38;AU.mus.connect(rg);rg.connect(rv);rv.connect(comp)}
  var n=32,re=new Float32Array(n),im=new Float32Array(n);for(var k=1;k<n;k++)im[k]=2/(k*Math.PI)*Math.sin(k*Math.PI*.25);AU.pw=c.createPeriodicWave(re,im);
  var b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=Math.random()*2-1;AU.nz=b;return true}
 
@@ -1405,14 +1408,56 @@ function playTense(st,t){var bar=(st>>4)&7,s16=st&15,left=typeof TM!=='undefined
  if(last)snr(t,.05+(10-Math.max(0,left))*.018);
  if((s16&(last?1:3))===0)tick(t,.12)}
 function curMode(){if(AU.mode==='win')return 'win';return (typeof TM!=='undefined'&&TM.run&&!over&&TM.left<=60)?'tense':'race'}
-function sched(){var c=AU.ctx;if(!c)return;while(AU.next<c.currentTime+.15){var m=curMode();
+function schedLive(){var c=AU.ctx;if(!c)return;while(AU.next<c.currentTime+.15){var m=curMode();
  if(m!==AU.cur){AU.cur=m;AU.step=0}
  S16=m==='tense'?60/150/4:60/120/4;
  if(m==='race')playEpic(AU.step,AU.next);else if(m==='tense')playTense(AU.step,AU.next);
  AU.next+=S16;AU.step=(AU.step+1)%128}}
 function musicStart(){if(!AU.on||!auInit())return;var c=AU.ctx;if(c.state!=='running')c.resume();AU.mode=over&&finishing&&finishing.shown?'win':'race';
  if(!AU.timer){AU.step=0;AU.next=c.currentTime+.08;AU.timer=setInterval(sched,25)}}
-function musicStop(){clearInterval(AU.timer);AU.timer=null}
+function musicStop(){clearInterval(AU.timer);AU.timer=null;if(AU.src){try{AU.src.stop()}catch(e){}AU.src=null}AU.mc=null}
+/* ===== ОПТИМИЗАЦИЯ МУЗЫКИ =====
+   Раньше музыка собиралась «вживую»: каждые доли секунды телефон создавал десятки новых звуковых генераторов
+   и прогонял их через эхо зала. Пока звук занят, iPhone притормаживает экран — отсюда подвисания при касаниях.
+   Теперь каждая тема один раз заранее записывается в фоне (та же самая мелодия и то же эхо) и дальше просто
+   проигрывается по кругу — нагрузка почти нулевая. */
+var MB={},MBR={};
+function mbKey(){var m=curMode();if(m==='race')return 'race';if(m==='tense'){var l=TM.left;return l<=10?'t2':l<=30?'t1':'t0'}return null}
+function mbRender(key,cb){if(MB[key]||MBR[key]||!AU.ctx)return;var OC=window.OfflineAudioContext||window.webkitOfflineAudioContext;if(!OC)return;
+ var sr=AU.ctx.sampleRate,s16=key==='race'?60/120/4:60/150/4,N=Math.round(128*s16*sr),TL=Math.round(4*sr),c;
+ try{c=new OC(2,N+TL,sr)}catch(e){return}MBR[key]=1;
+ var mus=c.createGain();mus.connect(c.destination);
+ var rv=c.createConvolver(),L=Math.floor(sr*1.5),ir=c.createBuffer(2,L,sr);
+ for(var ch=0;ch<2;ch++){var dd=ir.getChannelData(ch);for(var q=0;q<L;q++)dd[q]=(Math.random()*2-1)*Math.pow(1-q/L,2.2)}
+ rv.buffer=ir;var rg=c.createGain();rg.gain.value=.38;mus.connect(rg);rg.connect(rv);rv.connect(c.destination);
+ var nz=c.createBuffer(1,sr,sr),nd=nz.getChannelData(0);for(var i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+ var sv=[AU.ctx,AU.mus,AU.nz,S16,TM.left];AU.ctx=c;AU.mus=mus;AU.nz=nz;S16=s16;TM.left=key==='t2'?5:key==='t1'?20:45;
+ try{for(var st=0;st<128;st++){var t=st*s16+.01;if(key==='race')playEpic(st,t);else playTense(st,t)}}
+ catch(e){MBR[key]=0;c=null}
+ finally{AU.ctx=sv[0];AU.mus=sv[1];AU.nz=sv[2];S16=sv[3];TM.left=sv[4]}
+ if(!c)return;
+ var fd=0,fin=function(buf){if(fd++)return;try{var out=AU.ctx.createBuffer(2,N,sr);for(var ch=0;ch<2;ch++){var a=buf.getChannelData(Math.min(ch,buf.numberOfChannels-1)),o=new Float32Array(N);o.set(a.subarray(0,N));
+   /* хвост (эхо, тарелки) из конца круга накладываем на начало — петля звучит без шва */
+   for(var k=0;k<TL;k++)o[k]+=a[N+k];out.getChannelData(ch).set(o)}MB[key]=out}catch(e){}MBR[key]=0;if(cb)cb()};
+ c.oncomplete=function(e){fin(e.renderedBuffer)};var p;try{p=c.startRendering()}catch(e){MBR[key]=0;return}if(p&&p.then)p.then(fin,function(){MBR[key]=0})}
+/* записываем все темы по очереди, начиная с основной */
+function mbPrep(){var q=['race','t0','t1','t2'],i=0;(function nx(){while(i<q.length&&MB[q[i]])i++;if(i>=q.length)return;var k=q[i++];if(!AU.ctx){i--;setTimeout(nx,500);return}
+ mbRender(k,function(){setTimeout(nx,300)});if(!MBR[k]&&!MB[k])setTimeout(nx,300)})()}
+if(MB_OK)setTimeout(mbPrep,1500);
+function mbPlay(key){var c=AU.ctx,now=c.currentTime,prev=AU.mc;
+ /* новая тема ещё записывается — пока доигрываем текущую */
+ if(key&&!MB[key]){mbRender(key);if(AU.src)return false}
+ if(AU.src){var os=AU.src,og=AU.srcg;og.gain.cancelScheduledValues(now);og.gain.setValueAtTime(og.gain.value,now);og.gain.linearRampToValueAtTime(0,now+.12);try{os.stop(now+.15)}catch(e){}AU.src=null}
+ if(!key)return true;var b=MB[key];if(!b){mbRender(key);return false}
+ var g=c.createGain(),s=c.createBufferSource();s.buffer=b;s.loop=true;s.connect(g);g.connect(AU.mus);
+ var off=0;if(prev&&prev.charAt(0)==='t'&&key.charAt(0)==='t'&&AU.t0!=null)off=(now-AU.t0)%b.duration;else AU.t0=now+.03;
+ g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(1,now+.1);s.start(now+.03,off);AU.src=s;AU.srcg=g;return true}
+function sched(){var c=AU.ctx;if(!c)return;if(!MB_OK){schedLive();return}
+ var k=mbKey();
+ /* пока основная тема в первые секунды ещё записывается — играет прежняя «живая» музыка */
+ if(k&&!MB[k]&&!AU.src){mbRender(k);if(AU.next<c.currentTime-.2)AU.next=c.currentTime+.05;schedLive();return}
+ if(k!==AU.mc){if(mbPlay(k))AU.mc=k}}
+
 function sfxOK(){return AU.on&&AU.ctx&&AU.ctx.state==='running'}
 function sfxGift(tier){if(!sfxOK())return;var c=AU.ctx,t=c.currentTime;if(t-AU.lastSfx<.06)return;AU.lastSfx=t;
  var base=[60,64,67][tier];tone(mf(base),t,.06,.09,'pulse');tone(mf(base+7),t+.06,.08,.09,'pulse');if(tier===2){tone(mf(base+12),t+.14,.16,.1,'pulse');noise(t,.3,.15,'highpass',4000)}}
