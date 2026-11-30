@@ -92,21 +92,52 @@
     Q.sort(function (a, b) { return b.p - a.p || a.at - b.at; });
     if (!cur) next();
   }
-  function stop() { tok++; cur = null; clearTimeout(wd); try { S.cancel(); } catch (e) {} duck(false); }
+  function stop() { tok++; cur = null; clearTimeout(wd); cancelSpeech(); duck(false); }
+  /* iPhone (Safari) капризен с речью — обходим известные ошибки:
+     1) speak() сразу после cancel() молча теряется → после отмены ждём ~150 мс;
+     2) речь иногда «зависает на паузе» → перед каждой фразой resume();
+     3) фраза без сохранённой ссылки может быть удалена до конца → держим ссылку;
+     4) если фраза так и не началась — один раз пробуем снова, переключив звуковую сессию в обычный режим. */
+  var lastCancel = 0, keep = null, DIAG = { voices: 0, ok: 0, fail: 0, err: '' };
+  function cancelSpeech() { try { if (S.speaking || S.pending) { S.cancel(); lastCancel = Date.now(); } } catch (e) {} }
   function next() {
     clearTimeout(wd);
     var now = Date.now();
     Q = Q.filter(function (x) { return x.p >= 2 || now - x.at < 5000; }); /* устаревшие мелочи выкидываем */
     var it = Q.shift(); if (!it) { cur = null; duck(false); return; }
-    var my = ++tok, u = new U(it.t), v = getVoice();
+    var my = ++tok; cur = it; duck(true);
+    var wait = 160 - (Date.now() - lastCancel);
+    if (wait > 0) { wd = setTimeout(function () { if (my === tok) speakNow(it, my, 0); }, wait); return; }
+    speakNow(it, my, 0);
+  }
+  function speakNow(it, my, retry) {
+    var u = new U(it.t), v = getVoice(), started = false;
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
     u.volume = Math.max(0, Math.min(1, +CFG.vol)); u.rate = (+CFG.rate || 1) * (it.p >= 2 ? 1.04 : 1); u.pitch = +CFG.pitch || 1;
-    var done = function () { if (my !== tok) return; cur = null; clearTimeout(wd); setTimeout(next, 150); };
-    u.onend = done; u.onerror = done;
-    cur = it; duck(true);
-    try { S.speak(u); } catch (e) { done(); }
+    var done = function () { if (my !== tok) return; cur = null; clearTimeout(wd); keep = null; setTimeout(next, 150); };
+    u.onstart = function () { started = true; DIAG.ok++; DIAG.err = ''; diag(); };
+    u.onend = done;
+    u.onerror = function (e) { var er = (e && e.error) || 'error'; if (er !== 'interrupted' && er !== 'canceled') { DIAG.fail++; DIAG.err = er; diag(); } done(); };
+    keep = u;
+    try { if (S.paused) S.resume(); S.speak(u); } catch (e) { DIAG.err = String(e && e.message || e); diag(); done(); return; }
+    clearTimeout(wd);
+    /* не началась за 2,5 с — что-то держит речь */
+    wd = setTimeout(function () {
+      if (my !== tok || started) return;
+      cancelSpeech();
+      if (!retry) {
+        try { if (navigator.audioSession && navigator.audioSession.type !== 'auto') navigator.audioSession.type = 'auto'; } catch (e) {}
+        setTimeout(function () { if (my === tok) speakNow(it, my, 1); }, 200); return;
+      }
+      DIAG.fail++; DIAG.err = DIAG.err || 'не запустилась'; diag(); done();
+    }, 2500);
     /* сторож: iOS иногда «забывает» прислать onend */
-    wd = setTimeout(function () { if (my === tok) { try { S.cancel(); } catch (e) {} done(); } }, 2500 + it.t.length * 110);
+    setTimeout(function () { if (my === tok && started && cur === it) { cancelSpeech(); done(); } }, 3500 + it.t.length * 110);
+  }
+  function diag() {
+    if (!UI.st) return;
+    DIAG.voices = VS.length;
+    UI.st.textContent = 'Голосов: ' + (S ? DIAG.voices : 'нет') + ' · сказано фраз: ' + DIAG.ok + (DIAG.fail ? ' · не вышло: ' + DIAG.fail + (DIAG.err ? ' (' + DIAG.err + ')' : '') : '');
   }
   /* музыка игры тише, пока говорит комментатор */
   function duck(on) {
@@ -123,7 +154,7 @@
     if (!S) return;
     VS = (S.getVoices() || []).filter(function (v) { return /^en[-_]/i.test(v.lang) || v.lang === 'en'; });
     VS.sort(function (a, b) { return rank(b) - rank(a); });
-    if (UI.sel) fillVoices();
+    if (UI.sel) fillVoices(); diag();
   }
   function rank(v) { var n = v.name, s = 0;
     if (/premium|enhanced|natural|neural/i.test(n)) s += 5;
@@ -140,7 +171,7 @@
   var unlocked = false;
   function unlock() {
     if (unlocked || !S || !U) return; unlocked = true;
-    try { var u = new U(' '); u.volume = 0; S.speak(u); } catch (e) {}
+    try { if (S.paused) S.resume(); var u = new U(' '); u.volume = 0; u.lang = 'en-US'; keep = keep || u; S.speak(u); } catch (e) {}
     loadVoices();
   }
   ['touchend', 'click', 'keydown', 'pointerup'].forEach(function (ev) { document.addEventListener(ev, unlock, { passive: true }); });
@@ -222,6 +253,7 @@
       '<div class="row trow">' +
       '<button id="cmtOn"></button>' +
       '<button id="cmtTest">▶ Проверить голос</button></div>' +
+      '<p id="cmtSt" class="hint" style="margin:6px 0 0"></p>' +
       '<label style="display:block;margin:8px 0 3px">Как часто говорит</label>' +
       '<select id="cmtFreq" style="' + st + ';width:100%"><option value="1">Редко — только важное</option><option value="2">Обычно</option><option value="3">Часто — почти каждый подарок</option></select>' +
       '<label style="display:block;margin:8px 0 3px">Голос</label>' +
@@ -233,7 +265,7 @@
       '<p class="hint" style="margin:6px 0 0">Комментатор говорит по-английски, пока идёт игра. Музыка на это время становится тише. ' +
       (S ? 'На iPhone голос включается после первого касания экрана.' : '⚠ Этот браузер не умеет озвучивать текст.') + '</p>';
     var on = el.querySelector('#cmtOn'), fq = el.querySelector('#cmtFreq'), vol = el.querySelector('#cmtVol'), rt = el.querySelector('#cmtRate');
-    UI.sel = el.querySelector('#cmtVoice');
+    UI.sel = el.querySelector('#cmtVoice'); UI.st = el.querySelector('#cmtSt');
     function ui() {
       on.textContent = CFG.on ? '🎙 Комментатор: ВКЛ' : '🔇 Комментатор: ВЫКЛ';
       on.style.opacity = CFG.on ? '1' : '.6';
@@ -247,7 +279,7 @@
     vol.oninput = function () { CFG.vol = vol.value / 100; save(); ui(); };
     rt.oninput = function () { CFG.rate = rt.value / 100; save(); ui(); };
     el.querySelector('#cmtTest').onclick = function () { unlock(); test(); };
-    fillVoices(); ui();
+    fillVoices(); ui(); diag();
   }
   function test() { var was = CFG.on; CFG.on = true; Q = []; stop(); say('Hello everyone! Welcome to the live battle. Send your gifts and let\'s go!', 3); CFG.on = was; }
 
