@@ -56,6 +56,7 @@
     push2: ['MEGA PUSH for {t}!', '{t} slams the wall!'],
     push_out: ['{t} pushes {o} right out of the screen!', 'Out you go! {t} shoves {o} away!', 'And {o} is gone! {t} wins the push!']
   };
+  P.hype = ['Oh yes!', 'Come on!', 'Oh wow!', 'Here we go!', 'Yes, yes, yes!', 'Look at that!', 'Oh my goodness!', 'Incredible!'];
   var lastIdx = {};
   function pick(key) { var a = P[key]; if (!a) return ''; var i, n = 0; do { i = Math.floor(Math.random() * a.length); n++; } while (a.length > 1 && i === lastIdx[key] && n < 5); lastIdx[key] = i; return a[i]; }
   function fill(s, d) { return s.replace(/\{(\w)\}/g, function (_, k) { return d[k] != null ? d[k] : ''; }); }
@@ -86,6 +87,9 @@
       if (cur || Q.length) { if (prio === 0) return; if (Q.length >= 2) return; }
       lastAt[prio] = now; lastAt[0] = Math.max(lastAt[0], now);
     }
+    /* живые выкрики перед крупными подарками */
+    if (prio >= 2 && CFG.emo !== false && Math.random() < .55 && /gift|ball|push|boost|turbo|shot|rocket|fire|slam|smash/i.test(text) && !/Welcome|Round|wins|draw|Hello/i.test(text))
+      text = pick('hype') + ' ' + text;
     if (prio >= 3) { Q = []; stop(); }
     else if (prio >= 2) { Q = Q.filter(function (x) { return x.p >= 2; }); if (Q.length >= 3) Q.shift(); }
     Q.push({ t: text, p: prio, at: now });
@@ -113,7 +117,12 @@
   function speakNow(it, my, retry) {
     var u = new U(it.t), v = getVoice(), started = false;
     if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-US';
-    u.volume = Math.max(0, Math.min(1, +CFG.vol)); u.rate = (+CFG.rate || 1) * (it.p >= 2 ? 1.04 : 1); u.pitch = +CFG.pitch || 1;
+    u.volume = Math.max(0, Math.min(1, +CFG.vol));
+    /* эмоции: чем важнее событие, тем выше и быстрее голос; плюс лёгкий разброс, чтобы фразы не звучали одинаково */
+    var e = Math.min(3, (it.p | 0) + (/WOW|MEGA|GOLDEN|BOOM|Unbelievable|Massive|legend|unstoppable|Champions|wins|Victory/i.test(it.t) ? 1 : 0));
+    if (CFG.emo === false) e = 0;
+    u.rate = Math.max(.5, Math.min(2, (+CFG.rate || 1) * (1 + e * .045 + (Math.random() - .5) * .05)));
+    u.pitch = Math.max(.5, Math.min(2, (+CFG.pitch || 1) * (.97 + e * .09 + (Math.random() - .5) * .08)));
     var done = function () { if (my !== tok) return; cur = null; clearTimeout(wd); keep = null; setTimeout(next, 150); };
     u.onstart = function () { started = true; DIAG.ok++; DIAG.err = ''; diag(); };
     u.onend = done;
