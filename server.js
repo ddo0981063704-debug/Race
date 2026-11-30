@@ -1,5 +1,5 @@
 // Приёмник подарков TikTok LIVE для «Гонки подарков» и «Футбол-баттла».
-// Открывает меню выбора игры (/), гонку (/race), футбол (/ball) и футбол GTA (/gta) и передаёт в них подарки из эфира.
+// Открывает меню выбора игры (/), гонку (/race), футбол (/ball), футбол GTA (/gta) и стену GTA (/wall) и передаёт в них подарки из эфира.
 // Запуск: npm install && node server.js   (на Render всё делается само)
 const http = require('http');
 const fs = require('fs');
@@ -22,6 +22,7 @@ const GAME = path.join(__dirname, 'index.html');
 const BALL = path.join(__dirname, 'ball.html');
 const MENU = path.join(__dirname, 'menu.html');
 const GTA = path.join(__dirname, 'gta.html');
+const WALL = path.join(__dirname, 'wall.html');
 const rooms = new Map();
 const cool = new Map(), fails = new Map(), block = new Map(); // время последней попытки и число неудач подряд (по нику) // ник → { clients, conn, state, retry, stop }
 
@@ -174,6 +175,13 @@ const server = http.createServer((req, res) => {
       res.end(buf);
     });
   }
+  if (url.pathname === '/wall' || url.pathname === '/wall/' || url.pathname === '/wall.html') {
+    return fs.readFile(WALL, (err, buf) => {
+      if (err) { res.writeHead(500); return res.end('wall.html не найден рядом с server.js'); }
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.end(buf);
+    });
+  }
   if (url.pathname === '/' || url.pathname === '/menu' || url.pathname === '/menu.html') {
     return fs.readFile(MENU, (err, buf) => {
       if (err) { res.writeHead(500); return res.end('menu.html не найден рядом с server.js'); }
@@ -191,4 +199,4 @@ const server = http.createServer((req, res) => {
   res.writeHead(404); res.end('not found');
 });
 
-server.listen(PORT, () => console.log('Меню: http://localhost:' + PORT + '   Гонка: /race   Футбол: /ball   Футбол GTA: /gta'));
+server.listen(PORT, () => console.log('Меню: http://localhost:' + PORT + '   Гонка: /race   Футбол: /ball   Футбол GTA: /gta   Стена GTA: /wall'));

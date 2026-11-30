@@ -45,7 +45,16 @@
     round_win: ['{t} wins round {r}! The score is {a} to {b}.', 'Round {r} goes to {t}! {a} to {b}.'],
     round_draw: ['Round {r} ends in a draw!', 'A draw in round {r}!'],
     match_win: ['{t} wins the match! What a battle!', 'Champions! {t} takes the match!', 'It\'s over! {t} wins!'],
-    match_draw: ['It\'s a draw! What a battle!', 'The match ends in a draw!']
+    match_draw: ['It\'s a draw! What a battle!', 'The match ends in a draw!'],
+
+    wall_start: ['Welcome to the wall battle! Round one, push!', 'Let the push begin! Send gifts to move the wall!', 'Round one! Who will push the wall all the way?'],
+    push0_u: ['{u} helps {t} push!', 'Thanks {u}! {t} pushes harder!', 'A push for {t} from {u}!'],
+    push0: ['{t} pushes the wall!', 'A little push for {t}!'],
+    push1_u: ['Power push from {u}! {t} moves the wall!', '{u} fires up {t}!', 'Big shove for {t}, thanks to {u}!'],
+    push1: ['Power push for {t}!', '{t} is gaining ground!'],
+    push2_u: ['MEGA PUSH! {u} goes big for {t}!', 'Massive gift from {u}! {t} smashes the wall forward!', 'What a gift, {u}! {t} is unstoppable!'],
+    push2: ['MEGA PUSH for {t}!', '{t} slams the wall!'],
+    push_out: ['{t} pushes {o} right out of the screen!', 'Out you go! {t} shoves {o} away!', 'And {o} is gone! {t} wins the push!']
   };
   var lastIdx = {};
   function pick(key) { var a = P[key]; if (!a) return ''; var i, n = 0; do { i = Math.floor(Math.random() * a.length); n++; } while (a.length > 1 && i === lastIdx[key] && n < 5); lastIdx[key] = i; return a[i]; }
@@ -169,13 +178,19 @@
         var tu = cleanName(d.top);
         say(fill(pick('race_win'), { t: d.team }) + ' ' + (tu ? fill(pick('top'), { u: tu }) : pick('thanks')), 3);
         break; }
-      case 'matchStart': reset(); CLK = { m1: false, s10: false }; say(pick('match_start'), 2); break;
+      case 'matchStart': reset(); CLK = { m1: false, s10: false }; say(pick(d.game === 'wall' ? 'wall_start' : 'match_start'), 2); break;
       case 'roundStart': reset(); CLK = { m1: false, s10: false }; say(pick(d.round >= 3 ? 'round3' : 'round2'), 2); break;
       case 'ballGift': {
         var t2 = d.tier | 0, n = d.n | 0;
         if (n >= 5 && u) say(fill(pick('combo'), { u: u, n: n }), 2);
         else say(fill(pick('ball' + t2 + (u ? '_u' : '')), { u: u, t: d.team }), t2 >= 2 ? 2 : t2);
         break; }
+      case 'pushGift': {
+        var t3 = d.tier | 0, n3 = d.n | 0;
+        if (n3 >= 5 && u) say(fill(pick('combo'), { u: u, n: n3 }), 2);
+        else say(fill(pick('push' + t3 + (u ? '_u' : '')), { u: u, t: d.team }), t3 >= 2 ? 2 : t3);
+        break; }
+      case 'pushOut': say(fill(pick('push_out'), { t: d.team, o: d.lost }), 2); break;
       case 'ballIn': if ((d.tier | 0) >= 2) say(pick('boom'), 1); break;
       case 'clock':
         if (d.dur > 90 && !CLK.m1 && d.left <= 60 && d.left > 50) { CLK.m1 = true; say(pick('min1'), 2); }
