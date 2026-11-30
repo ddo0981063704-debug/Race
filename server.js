@@ -4,6 +4,8 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
+const crypto = require('crypto');
 
 let TL = {};
 try { TL = require('tiktok-live-connector'); }
@@ -125,6 +127,36 @@ function leave(room, res) {
   }, 60000);
 }
 
+// ===== Раздача файлов (оптимизировано) =====
+// Файлы игр читаются с диска один раз и держатся в памяти уже сжатыми (gzip):
+// телефон скачивает в 4–5 раз меньше, а при повторном открытии (ETag) — вообще ничего, если игра не менялась.
+const PAGES = { '/': MENU, '/menu': MENU, '/race': GAME, '/index': GAME, '/ball': BALL, '/gta': GTA, '/wall': WALL, '/racegta': RACEGTA };
+const FILES = new Map(); // путь → { raw, gz, etag, mtime }
+function load(file, cb) {
+  fs.stat(file, (err, st) => {
+    if (err) return cb(err);
+    const c = FILES.get(file);
+    if (c && c.mtime === st.mtimeMs) return cb(null, c);
+    fs.readFile(file, (err2, raw) => {
+      if (err2) return cb(err2);
+      const gz = /\.png$/.test(file) ? null : zlib.gzipSync(raw, { level: 9 });
+      const e = { raw, gz, mtime: st.mtimeMs, etag: '"' + crypto.createHash('sha1').update(raw).digest('base64').slice(0, 16) + '"' };
+      FILES.set(file, e); cb(null, e);
+    });
+  });
+}
+function serve(req, res, file, type, cache) {
+  load(file, (err, f) => {
+    if (err) { res.writeHead(404); return res.end('файл ' + path.basename(file) + ' не найден рядом с server.js'); }
+    const h = { 'Content-Type': type, 'Cache-Control': cache || 'no-cache', 'ETag': f.etag, 'Vary': 'Accept-Encoding' };
+    if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, h); return res.end(); }
+    if (f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { h['Content-Encoding'] = 'gzip'; h['Content-Length'] = f.gz.length; res.writeHead(200, h); return res.end(f.gz); }
+    h['Content-Length'] = f.raw.length; res.writeHead(200, h); res.end(f.raw);
+  });
+}
+// прогреваем кэш сразу при запуске, чтобы первое открытие игры было быстрым
+[MENU, GAME, BALL, GTA, WALL, RACEGTA, path.join(__dirname, 'commentator.js')].forEach((f) => load(f, () => {}));
+
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/health' || url.pathname === '/ping') {
@@ -148,62 +180,10 @@ const server = http.createServer((req, res) => {
   }
   const STATIC = { '/manifest.webmanifest': 'application/manifest+json', '/icon-180.png': 'image/png', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png',
     '/ball.webmanifest': 'application/manifest+json', '/ball-180.png': 'image/png', '/ball-192.png': 'image/png', '/ball-512.png': 'image/png' };
-  if (STATIC[url.pathname]) {
-    return fs.readFile(path.join(__dirname, url.pathname.slice(1)), (err, buf) => {
-      if (err) { res.writeHead(404); return res.end('not found'); }
-      res.writeHead(200, { 'Content-Type': STATIC[url.pathname], 'Cache-Control': 'public, max-age=86400' });
-      res.end(buf);
-    });
-  }
-  if (url.pathname === '/commentator.js') {
-    return fs.readFile(path.join(__dirname, 'commentator.js'), (err, buf) => {
-      if (err) { res.writeHead(404); return res.end('not found'); }
-      res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(buf);
-    });
-  }
-  if (url.pathname === '/ball' || url.pathname === '/ball/' || url.pathname === '/ball.html') {
-    return fs.readFile(BALL, (err, buf) => {
-      if (err) { res.writeHead(500); return res.end('ball.html не найден рядом с server.js'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(buf);
-    });
-  }
-  if (url.pathname === '/gta' || url.pathname === '/gta/' || url.pathname === '/gta.html') {
-    return fs.readFile(GTA, (err, buf) => {
-      if (err) { res.writeHead(500); return res.end('gta.html не найден рядом с server.js'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(buf);
-    });
-  }
-  if (url.pathname === '/racegta' || url.pathname === '/racegta/' || url.pathname === '/racegta.html') {
-    return fs.readFile(RACEGTA, (err, buf) => {
-      if (err) { res.writeHead(500); return res.end('racegta.html не найден рядом с server.js'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(buf);
-    });
-  }
-  if (url.pathname === '/wall' || url.pathname === '/wall/' || url.pathname === '/wall.html') {
-    return fs.readFile(WALL, (err, buf) => {
-      if (err) { res.writeHead(500); return res.end('wall.html не найден рядом с server.js'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(buf);
-    });
-  }
-  if (url.pathname === '/' || url.pathname === '/menu' || url.pathname === '/menu.html') {
-    return fs.readFile(MENU, (err, buf) => {
-      if (err) { res.writeHead(500); return res.end('menu.html не найден рядом с server.js'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(buf);
-    });
-  }
-  if (url.pathname === '/race' || url.pathname === '/race/' || url.pathname === '/index.html') {
-    return fs.readFile(GAME, (err, buf) => {
-      if (err) { res.writeHead(500); return res.end('index.html не найден рядом с server.js'); }
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
-      res.end(buf);
-    });
-  }
+  if (STATIC[url.pathname]) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), STATIC[url.pathname], 'public, max-age=86400');
+  if (url.pathname === '/commentator.js') return serve(req, res, path.join(__dirname, 'commentator.js'), 'application/javascript; charset=utf-8');
+  const page = PAGES[url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/'];
+  if (page) return serve(req, res, page, 'text/html; charset=utf-8');
   res.writeHead(404); res.end('not found');
 });
 

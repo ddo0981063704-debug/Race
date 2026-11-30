@@ -1534,5 +1534,23 @@ document.getElementById('fok').onclick=function(){document.getElementById('fov')
 document.addEventListener('fullscreenchange',function(){setTimeout(resize,100)});
 build();start();ttInit();requestAnimationFrame(loop);
 </script>
+<script>/* ===== ОПТИМИЗАЦИЯ =====
+   1) лента подарков хранит только последние 25 строк (раньше росла бесконечно и за долгий эфир тормозила страницу);
+   2) если телефон не тянет (меньше 45 кадров/с несколько секунд подряд) — игра сама чуть снижает чёткость поля. */
+(function(){
+ var fe=document.getElementById('feed');
+ function trim(){while(fe&&fe.children.length>25)fe.removeChild(fe.lastElementChild)}
+ if(fe&&window.MutationObserver)new MutationObserver(trim).observe(fe,{childList:true});
+ if(!false)return;
+ window.QDPR=window.QDPR||2;
+ var n=0,t0=performance.now(),bad=0,start=t0;
+ function mon(t){n++;var d=t-t0;
+  if(d>=2000){var fps=n*1000/d;n=0;t0=t;
+   if(!document.hidden&&t-start>6000&&fps<45){if(++bad>=2&&window.QDPR>1){window.QDPR=Math.max(1,window.QDPR-.5);bad=0;try{resize()}catch(e){}}}else bad=0}
+  requestAnimationFrame(mon)}
+ requestAnimationFrame(mon);
+ document.addEventListener('visibilitychange',function(){n=0;t0=performance.now();bad=0});
+})();
+</script>
 </body>
 </html>

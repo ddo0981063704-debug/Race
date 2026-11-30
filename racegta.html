@@ -246,6 +246,9 @@ html.app #fsb{display:none}
 .swc{position:relative;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:conic-gradient(#ff3d6e,#ffcf4a,#2fe08a,#2fb8ff,#b066ff,#ff3d6e);border:2px solid rgba(255,255,255,.35);cursor:pointer;margin:0!important;color:#fff}
 .swc input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0;border:0}
 #ncrow button{flex:1 1 0;min-height:46px;font-family:var(--disp);font-size:20px}
+
+/* оптимизация: размытие фона под игровым полем пересчитывалось каждый кадр — на iPhone это главный источник рывков */
+#track.pxf,#icons.pxf,#stand.pxf{-webkit-backdrop-filter:none;backdrop-filter:none}
 </style>
 <script src="/commentator.js"></script>
 </head>
@@ -419,7 +422,8 @@ function txtV(g,s,x,y,sz,col,al,ol,f){g.font=fnt(sz,700,f);g.textAlign=al||'left
  if(ol!==false){g.lineWidth=Math.max(.6,sz*.24);g.strokeStyle=ol||'rgba(14,3,26,.92)';g.strokeText(s,x,y)}g.fillStyle=col;g.fillText(s,x,y)}
 function rr(g,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));g.beginPath();g.moveTo(x+r,y);g.lineTo(x+w-r,y);g.arcTo(x+w,y,x+w,y+r,r);g.lineTo(x+w,y+h-r);g.arcTo(x+w,y+h,x+w-r,y+h,r);g.lineTo(x+r,y+h);g.arcTo(x,y+h,x,y+h-r,r);g.lineTo(x,y+r);g.arcTo(x,y,x+r,y,r);g.closePath()}
 function rgba(h,a){var c=hx(toHex(h));return 'rgba('+c[0]+','+c[1]+','+c[2]+','+a+')'}
-function glow(g,x,y,r,col,a){var gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,rgba(col,a==null?.8:a));gr.addColorStop(1,rgba(col,0));g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r)}
+/* свечение: градиент рисуется один раз на цвет и дальше просто копируется (раньше создавался заново каждый кадр) */
+var GLOWC={},GLOWN=0;function glow(g,x,y,r,col,a){if(!(r>0))return;var s=GLOWC[col];if(!s){if(GLOWN>200){GLOWC={};GLOWN=0}s=document.createElement('canvas');s.width=s.height=128;var q=s.getContext('2d'),gr=q.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,rgba(col,1));gr.addColorStop(1,rgba(col,0));q.fillStyle=gr;q.fillRect(0,0,128,128);GLOWC[col]=s;GLOWN++}var ga=g.globalAlpha;g.globalAlpha=Math.max(0,Math.min(1,ga*(a==null?.8:a)));g.drawImage(s,x-r,y-r,2*r,2*r);g.globalAlpha=ga}
 function pl(g,x0,y0,x1,y1,col,w){g.strokeStyle=col;g.lineWidth=w||1;g.lineCap='round';g.beginPath();g.moveTo(x0,y0);g.lineTo(x1,y1);g.stroke()}
 
 /* кубок */
@@ -476,7 +480,7 @@ try{var cz0=+localStorage.getItem('vraceCarSz');if(cz0>=50&&cz0<=250)CSZ=cz0/100
 function srnd(s){var sd=s;return function(){sd=(sd*16807)%2147483647;return sd/2147483647}}
 
 function resize(){
- var dpr=Math.min(2,window.devicePixelRatio||1),w=wrap.clientWidth-4,h=wrap.clientHeight-4;
+ var dpr=Math.min(window.QDPR||2,window.devicePixelRatio||1),w=wrap.clientWidth-4,h=wrap.clientHeight-4;
  var dw=Math.floor(w*dpr),dh=Math.floor(h*dpr);if(dw<40||dh<40)return;
  var s=Math.max(.5,Math.min(dh/150,dw/290)),nw=Math.floor(dw/s),rs=dw/nw,nh=Math.floor(dh/rs);
  cv.style.width=(dw/dpr)+'px';cv.style.height=(dh/dpr)+'px';
@@ -694,7 +698,7 @@ function draw(t){var g=ctx,i,x,y;g.setTransform(RS,0,0,RS,0,0);
  g.save();g.beginPath();g.rect(0,Y.prog+18,GW,GH-Y.prog-18);g.clip();
  for(var oi=0;oi<NC;oi++){i=ord[oi];x=LM+2+carX[i];var yb=carBase(i);drawCarV(g,i,x,yb,t);
   var u=CK,HS=11*u,hx=x+25*u-HS/2,hy=yb-19*u+4.5*u-HS-.4*u,has=!!LOGO_I[i];
-  if(has){g.save();g.shadowColor=CARS[i].c;g.shadowBlur=6*RS;g.fillStyle=CARS[i].c;g.beginPath();g.arc(hx+HS/2,hy+HS/2,HS/2+.9,0,6.2832);g.fill();g.restore();
+  if(has){g.save();glow(g,hx+HS/2,hy+HS/2,HS/2+6,CARS[i].c,.9);g.fillStyle=CARS[i].c;g.beginPath();g.arc(hx+HS/2,hy+HS/2,HS/2+.9,0,6.2832);g.fill();g.restore();
    photo(g,i,hx,hy,HS,true);g.strokeStyle='#fff';g.lineWidth=.5;g.beginPath();g.arc(hx+HS/2,hy+HS/2,HS/2,0,6.2832);g.stroke()}
   if(pts[lead]>0&&i===lead){var cy=(has?hy-3.2:yb-19*u+1.5*u-3)+Math.sin(t/250)*.8;crown(g,hx+HS/2,cy,7)}}
  g.restore();
@@ -1000,6 +1004,8 @@ document.getElementById('reset').onclick=function(){if(timer){clearInterval(time
 document.getElementById('again').onclick=start;
 var fs=null,last=performance.now(),acc=0,spt=0,sp=CARS.map(function(){return 3}),dr=CARS.map(function(){return 0});
 function loop(t){
+  /* не чаще 60 кадров в секунду: на iPhone с экраном 120 Гц это вдвое меньше работы */
+  if(t-last<1000/62){requestAnimationFrame(loop);return}
   var dt=Math.max(0,Math.min(.1,(t-last)/1000));last=t;
   spt+=dt;if(spt>1){spt=0;sp=sp.map(function(){return 2+Math.random()*5})}
   CARS.forEach(function(_,i){
@@ -1413,6 +1419,24 @@ function sfxGift(p){if(!sfxOK())return;var c=AU.ctx,t=c.currentTime;if(t-AU.last
  try{if(sessionStorage.getItem('vraceOpenSet')){sessionStorage.removeItem('vraceOpenSet');document.getElementById('tov').classList.add('show')}}catch(e){}})();
 if(location.protocol==='file:')document.getElementById('menub').classList.add('hid');
 build();start();ttInit();for(var ii=0;ii<NC;ii++){icUI(ii);carCss(ii)}requestAnimationFrame(loop);
+</script>
+<script>/* ===== ОПТИМИЗАЦИЯ =====
+   1) лента подарков хранит только последние 25 строк (раньше росла бесконечно и за долгий эфир тормозила страницу);
+   2) если телефон не тянет (меньше 45 кадров/с несколько секунд подряд) — игра сама чуть снижает чёткость поля. */
+(function(){
+ var fe=document.getElementById('feed');
+ function trim(){while(fe&&fe.children.length>25)fe.removeChild(fe.lastElementChild)}
+ if(fe&&window.MutationObserver)new MutationObserver(trim).observe(fe,{childList:true});
+ if(!true)return;
+ window.QDPR=window.QDPR||2;
+ var n=0,t0=performance.now(),bad=0,start=t0;
+ function mon(t){n++;var d=t-t0;
+  if(d>=2000){var fps=n*1000/d;n=0;t0=t;
+   if(!document.hidden&&t-start>6000&&fps<45){if(++bad>=2&&window.QDPR>1){window.QDPR=Math.max(1,window.QDPR-.5);bad=0;try{resize()}catch(e){}}}else bad=0}
+  requestAnimationFrame(mon)}
+ requestAnimationFrame(mon);
+ document.addEventListener('visibilitychange',function(){n=0;t0=performance.now();bad=0});
+})();
 </script>
 </body>
 </html>
