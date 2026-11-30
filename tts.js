@@ -9,7 +9,7 @@ const TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4';
 const CHROMIUM = '143.0.3650.75';
 const MAJOR = CHROMIUM.split('.')[0];
 const WSS = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=' + TOKEN;
-const VOICES = ['en-US-GuyNeural', 'en-US-AndrewNeural', 'en-US-BrianNeural', 'en-US-ChristopherNeural', 'en-US-EricNeural', 'en-US-RogerNeural',
+const VOICES = ['en-US-AndrewMultilingualNeural', 'en-US-BrianMultilingualNeural', 'en-US-AvaMultilingualNeural', 'en-US-EmmaMultilingualNeural', 'en-US-GuyNeural', 'en-US-AndrewNeural', 'en-US-BrianNeural', 'en-US-ChristopherNeural', 'en-US-EricNeural', 'en-US-RogerNeural',
   'en-GB-RyanNeural', 'en-GB-ThomasNeural', 'en-AU-WilliamNeural', 'en-US-AriaNeural', 'en-US-JennyNeural', 'en-US-AvaNeural', 'en-US-EmmaNeural'];
 let skew = 0; // разница часов с сервером Microsoft, с
 const MUID = crypto.randomBytes(16).toString('hex').toUpperCase();
@@ -22,7 +22,7 @@ function gec() {
 function stamp() { return new Date().toUTCString().replace('GMT', 'GMT+0000 (Coordinated Universal Time)'); }
 function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/'/g, '&apos;').replace(/"/g, '&quot;'); }
 
-function synth(text, voice, rate, pitch, tries) {
+function synth(text, voice, rate, pitch, tries, vol) {
   return new Promise((resolve, reject) => {
     if (!WS) return reject(new Error('no ws'));
     const id = crypto.randomUUID().replace(/-/g, '');
@@ -43,7 +43,7 @@ function synth(text, voice, rate, pitch, tries) {
       const d = Date.parse(res.headers.date || '');
       if (!isNaN(d)) skew = (d - Date.now()) / 1000;
       done = true; clearTimeout(to); try { ws.terminate(); } catch (e) {}
-      if (!tries && res.statusCode === 403) synth(text, voice, rate, pitch, 1).then(resolve, reject);
+      if (!tries && res.statusCode === 403) synth(text, voice, rate, pitch, 1, vol).then(resolve, reject);
       else reject(new Error('http ' + res.statusCode));
     });
     ws.on('error', (e) => fin(e));
@@ -51,7 +51,7 @@ function synth(text, voice, rate, pitch, tries) {
       ws.send('X-Timestamp:' + stamp() + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n' +
         '{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n');
       const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voice + "'>" +
-        "<prosody pitch='" + (pitch >= 0 ? '+' : '') + pitch + "Hz' rate='" + (rate >= 0 ? '+' : '') + rate + "%' volume='+0%'>" + esc(text) + '</prosody></voice></speak>';
+        "<prosody pitch='" + (pitch >= 0 ? '+' : '') + pitch + "Hz' rate='" + (rate >= 0 ? '+' : '') + rate + "%' volume='+" + (vol | 0) + "%'>" + esc(text) + '</prosody></voice></speak>';
       ws.send('X-RequestId:' + id + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + stamp() + 'Z\r\nPath:ssml\r\n\r\n' + ssml);
     });
     ws.on('message', (data, isBinary) => {
@@ -68,31 +68,51 @@ function synth(text, voice, rate, pitch, tries) {
   });
 }
 
-// память: последние фразы (общие для всех зрителей и игр)
-const CACHE = new Map(); const MAXC = 400;
+// память: готовые куски речи (общие для всех зрителей и игр)
+const CACHE = new Map(); const MAXC = 600;
 const busy = new Map();
 let fails = 0, pauseUntil = 0;
+
+// один кусок речи (одно предложение) с нужной интонацией; повторы берём из памяти
+function seg(text, voice, rate, pitch, vol) {
+  const key = voice + '|' + rate + '|' + pitch + '|' + vol + '|' + text;
+  const hit = CACHE.get(key);
+  if (hit) { CACHE.delete(key); CACHE.set(key, hit); return Promise.resolve(hit); }
+  let p = busy.get(key);
+  if (!p) {
+    p = synth(text, voice, rate, pitch, 0, vol);
+    busy.set(key, p);
+    p.then((buf) => { fails = 0; CACHE.set(key, buf); if (CACHE.size > MAXC) CACHE.delete(CACHE.keys().next().value); },
+      (e) => { console.error('Голос комментатора: ошибка', e && e.message); if (++fails >= 5) { pauseUntil = Date.now() + 5 * 60000; fails = 0; } })
+      .finally(() => busy.delete(key));
+  }
+  return p;
+}
+
+/* «Выкрик»: фраза режется на предложения, и каждое восклицание озвучивается отдельно — выше, громче и быстрее,
+   короткие возгласы («Oh yes!», «WOW!») — ещё сильнее. Обычные предложения — спокойнее. Потом куски склеиваются. */
+function plan(text, x, baseR, baseP) {
+  const parts = (text.match(/[^.!?]+[.!?]*/g) || [text]).map((t) => t.trim()).filter(Boolean);
+  return parts.map((t) => {
+    const ex = /!$/.test(t), words = t.split(/\s+/).length, shout = ex && (words <= 2 || /^[A-Z !,']+$/.test(t.replace(/[^A-Za-z !,']/g, '')));
+    let p = baseP + (ex ? 12 + x * 6 : x * 2) + (shout ? 10 : 0);
+    let r = baseR + (ex ? 8 + x * 5 : x * 2) + (shout ? -4 : 0);
+    let v = ex ? 25 + x * 15 + (shout ? 20 : 0) : 0;
+    return { t, r: Math.max(-30, Math.min(55, r)), p: Math.max(-20, Math.min(70, p)), v: Math.min(100, v) };
+  });
+}
 
 function handle(url, res) {
   const text = String(url.searchParams.get('t') || '').replace(/[^A-Za-z0-9 ,.!?'\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
   const voice = VOICES.includes(url.searchParams.get('v')) ? url.searchParams.get('v') : VOICES[0];
   const rate = Math.max(-30, Math.min(40, Math.round(+url.searchParams.get('r') || 0)));
   const pitch = Math.max(-20, Math.min(30, Math.round(+url.searchParams.get('p') || 0)));
+  const x = Math.max(0, Math.min(3, Math.round(+url.searchParams.get('x') || 0)));
   if (!text) { res.writeHead(400); return res.end('no text'); }
   if (Date.now() < pauseUntil || !WS) { res.writeHead(503, { 'Cache-Control': 'no-store' }); return res.end('tts paused'); }
-  const key = voice + '|' + rate + '|' + pitch + '|' + text;
   const send = (buf) => { res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' }); res.end(buf); };
-  const hit = CACHE.get(key);
-  if (hit) { CACHE.delete(key); CACHE.set(key, hit); return send(hit); }
-  let p = busy.get(key);
-  if (!p) {
-    p = synth(text, voice, rate, pitch, 0);
-    busy.set(key, p);
-    p.then((buf) => { fails = 0; CACHE.set(key, buf); if (CACHE.size > MAXC) CACHE.delete(CACHE.keys().next().value); },
-      (e) => { console.error('Голос комментатора: ошибка', e && e.message); if (++fails >= 5) { pauseUntil = Date.now() + 5 * 60000; fails = 0; } })
-      .finally(() => busy.delete(key));
-  }
-  p.then(send, () => { res.writeHead(502, { 'Cache-Control': 'no-store' }); res.end('tts failed'); });
+  Promise.all(plan(text, x, rate, pitch).map((q) => seg(q.t, voice, q.r, q.p, q.v)))
+    .then((bufs) => send(Buffer.concat(bufs)), () => { res.writeHead(502, { 'Cache-Control': 'no-store' }); res.end('tts failed'); });
 }
 
-module.exports = { handle, VOICES, available: () => !!WS };
+module.exports = { handle, VOICES, available: () => !!WS, _plan: plan };

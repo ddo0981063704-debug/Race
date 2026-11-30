@@ -8,7 +8,7 @@
   var CFG = { on: true, freq: 2, vol: 1, rate: 1.05, pitch: 1, voice: '' };
   try { var sv = JSON.parse(localStorage.getItem(KEY) || 'null'); if (sv) for (var k in sv) CFG[k] = sv[k]; } catch (e) {}
   /* по умолчанию — живой нейросетевой голос (голос iPhone остаётся запасным и выбирается в списке) */
-  if (!CFG.nv) { CFG.nv = 1; CFG.voice = 'n:en-US-GuyNeural'; }
+  if ((CFG.nv | 0) < 2) { CFG.nv = 2; CFG.voice = 'n:en-US-AndrewMultilingualNeural'; }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(CFG)); } catch (e) {} }
 
   /* ---------- фразы (то, что слышат зрители, — на английском) ---------- */
@@ -123,8 +123,9 @@
   function nUnlock() { var c = nctx(); if (!c) return; if (c.state !== 'running' && c.state !== 'interrupted') { try { c.resume(); } catch (e) {} }
     try { var b = c.createBuffer(1, 1, 22050), s = c.createBufferSource(); s.buffer = b; s.connect(c.destination); s.start(0); } catch (e) {} }
   function excite(it) { return CFG.emo === false ? 0 : Math.min(3, (it.p | 0) + (/WOW|MEGA|GOLDEN|BOOM|Unbelievable|Massive|legend|unstoppable|Champions|wins|Victory/i.test(it.t) ? 1 : 0)); }
-  function nURL(it) { var e = excite(it), r = Math.round(((+CFG.rate || 1) - 1) * 100 + e * 6), p = Math.round(((+CFG.pitch || 1) - 1) * 40 + e * 5);
-    return '/tts?v=' + encodeURIComponent(String(CFG.voice).slice(2)) + '&r=' + r + '&p=' + p + '&t=' + encodeURIComponent(it.t); }
+  /* интонацию «выкрика» по каждому восклицанию строит сервер; сюда передаём силу эмоции x (0–3) */
+  function nURL(it) { var r = Math.round(((+CFG.rate || 1) - 1) * 100), p = Math.round(((+CFG.pitch || 1) - 1) * 40);
+    return '/tts?v=' + encodeURIComponent(String(CFG.voice).slice(2)) + '&x=' + excite(it) + '&r=' + r + '&p=' + p + '&t=' + encodeURIComponent(it.t); }
   function nBuf(url) {
     var h = NEU.cache.get(url); if (h) return h;
     var c = nctx(); if (!c) return Promise.reject(new Error('no audio'));
@@ -146,7 +147,7 @@
       if (my !== tok) return;
       var c = NEU.ctx; if (c.state !== 'running') { try { c.resume(); } catch (e) {} }
       if (c.state !== 'running') throw new Error('звук не включён — коснитесь экрана');
-      var src = c.createBufferSource(), g = c.createGain(); g.gain.value = Math.max(0, Math.min(1, +CFG.vol)) * 1.15;
+      var src = c.createBufferSource(), g = c.createGain(); g.gain.value = Math.max(0, Math.min(1, +CFG.vol));
       src.buffer = buf; src.connect(g); g.connect(c.destination); src.onended = done; NEU.src = src; src.start(0);
       NEU.fail = 0; DIAG.ok++; DIAG.err = ''; diag();
       wd = setTimeout(done, buf.duration * 1000 + 1500);
@@ -294,7 +295,8 @@
   /* ---------- блок настроек (на русском) ---------- */
   function fillVoices() {
     var s = UI.sel; if (!s) return;
-    var NV = [['en-US-GuyNeural','Guy — спортивный ведущий (США)'],['en-US-AndrewNeural','Andrew — тёплый (США)'],['en-US-BrianNeural','Brian — бодрый (США)'],
+    var NV = [['en-US-AndrewMultilingualNeural','Andrew — самый живой (США)'],['en-US-BrianMultilingualNeural','Brian — эмоциональный (США)'],
+      ['en-US-AvaMultilingualNeural','Ava — живой женский (США)'],['en-US-EmmaMultilingualNeural','Emma — живой женский (США)'],['en-US-GuyNeural','Guy — диктор (США)'],['en-US-AndrewNeural','Andrew — тёплый (США)'],['en-US-BrianNeural','Brian — бодрый (США)'],
       ['en-US-ChristopherNeural','Christopher — уверенный (США)'],['en-US-EricNeural','Eric (США)'],['en-US-RogerNeural','Roger (США)'],['en-GB-RyanNeural','Ryan — британский'],
       ['en-GB-ThomasNeural','Thomas — британский'],['en-AU-WilliamNeural','William — австралийский'],['en-US-AriaNeural','Aria — женский (США)'],
       ['en-US-JennyNeural','Jenny — женский (США)'],['en-US-AvaNeural','Ava — женский (США)'],['en-US-EmmaNeural','Emma — женский (США)']];
