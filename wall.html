@@ -560,6 +560,8 @@ POSES.skid={ab:POSES.pushA.ab,af:POSES.pushA.af,lb:[[8,19],[5,24],[2,29]],lf:[[1
 POSES.load={ab:[[7,9],[6,12],[9,13]],af:[[11,9],[10,12],[13,12]],lb:[[8,19],[6,23],[5,27]],lf:[[10,19],[12,23],[12,27]]};
 /* отбросило толчком: руки вперёд-вверх, ноги заплетаются */
 POSES.stag={ab:[[7,9],[10,6],[12,3]],af:[[11,9],[14,6],[16,4]],lb:[[8,19],[5,23],[3,27]],lf:[[10,19],[11,24],[13,27]]};
+/* сидит на попе: ноги вытянуты вперёд, руки упираются в землю сзади (тело опущено на 9 единиц) */
+POSES.sit={ab:[[7,9],[5,13],[3,18.5]],af:[[11,9],[8,13],[5,18.5]],lb:[[8,19],[12,17],[16,19.5]],lf:[[10,19],[14,16.5],[18,19.5]]};
 POSES.fly={ab:[[7,9],[4,5],[2,2]],af:[[11,9],[15,5],[17,2]],lb:[[8,19],[5,23],[3,26]],lf:[[10,19],[13,23],[15,26]]};
 var PAL=[null,null],PH=[null,null],CUP=null,BALLUI=[];
 function palP(i){return i===0?{nohead:true,sh:CARS[0].c,sock:CARS[0].c,shorts:'#fbf7ff',skin:'#f1c49c',hair:'#5a3a1a',boot:'#1a1424',acc:'#ffcf4a'}
@@ -863,15 +865,21 @@ function plStep(i,dt,vx){var P=PL[i],d=DIR[i];if(!P)return;
   if(S.ph==='back'){var u=Math.min(1,S.t/.42);off=8*KP*Math.sin(u*Math.PI/2);tl=.08;lk=12;if(u>=1){S.ph='hit';S.t=0;sfxTap()}}
   else if(S.ph==='hit'){var u2=Math.min(1,S.t/.11);off=8*KP*(1-u2*u2);tl=.5;lk=30;if(u2>=1){S.ph='rec';S.t=0;strike(i)}}
   else{tl=.42;if(S.t>.4)P.sv=null}}
- /* соперника отбросило: пара шагов назад, качается, потом возвращается к стене */
- if(KB2&&!S){KB2.t+=dt;var q=KB2.t;off=17*KP*(q<.2?Math.sin(q/.2*Math.PI/2):q<.55?1:Math.max(0,1-(q-.55)/.7));
-  tl=q<.55?-.18:0;lk=14;if(q>=1.25){P.kb=null}}
+ /* соперника отбросило: пара шагов назад → падает на попу → сидит (звёздочки над головой) → встаёт → возвращается к стене */
+ P.sit=0;
+ if(KB2&&!S){KB2.t+=dt;var q=KB2.t;off=18*KP*(q<.18?Math.sin(q/.18*Math.PI/2):q<1.5?1:Math.max(0,1-(q-1.5)/.7));
+  if(q<.18){tl=-.18}else if(q<.32){P.sit=(q-.18)/.14;P.sit*=P.sit;tl=-.25}else if(q<1.25){P.sit=1;tl=-.22;
+   if(!KB2.land){KB2.land=true;sfxThud(1);quakeHit(2.5,350);dust(P.x+d*2*KP,d,6);dust(P.x-d*4*KP,-d,6)}}
+  else if(q<1.5){P.sit=1-(q-1.25)/.25;tl=.12}else tl=0;
+  lk=14;if(q>=2.25){P.kb=null}}
  P.lean+=(tl-P.lean)*Math.min(1,dt*lk);
  var tx=WALL.x-d*(WW/2+reachOf('pushA',Math.max(0,P.lean)))-d*off;
  if(P.x==null)P.x=tx;
  if(!P.enter&&!cheer&&(S||KB2)){var mv0=tx-P.x;P.x=tx;
   if(S)P.mode=S.ph==='back'?'load':'push';
-  else if(KB2.t<.55){P.mode='stag';if(KB2.t<.25&&Math.random()<dt*40)dust(P.x-d*3*KP,d,2)}
+  else if(KB2.t<.18){P.mode='stag';if(Math.random()<dt*40)dust(P.x-d*3*KP,d,2)}
+  else if(KB2.t<1.25)P.mode='sit';
+  else if(KB2.t<1.5)P.mode='rise';
   else{P.mode='walkf';P.ph+=Math.abs(mv0)}
   if(S&&S.ph==='back')P.ph+=Math.abs(mv0);
   return}
@@ -960,6 +968,8 @@ function drawPlayer(i,t){var P=PL[i];if(!P||P.out||P.x==null){if(OV.hd[i])place(
  else if(P.mode==='skid')p='skid';
  else if(P.mode==='load'){p=(Math.floor(P.ph/(2.5*KP))%2)?'wB':'load'}
  else if(P.mode==='stag'){p='stag';bob=-Math.abs(Math.sin(t/70))*.8*KP}
+ else if(P.mode==='sit'){p=P.sit>.45?'sit':'stag';bob=P.sit*9*KP}
+ else if(P.mode==='rise'){p='load';bob=P.sit*9*KP}
  else if(P.mode==='walkf'){var st2=Math.floor(P.ph/(3*KP));p='w'+'ABCB'[st2%4];lean=Math.max(0,P.lean);bob=(st2%2)?-.8*KP:0}
  else{p=(Math.floor(P.ph/(5*KP))%2)?'pushB':'pushA';if(P.sh<=0&&!finishing)bob=(Math.random()-.5)*.35*KP}
  shadowE(P.x,16*KP);
@@ -968,7 +978,9 @@ function drawPlayer(i,t){var P=PL[i];if(!P||P.out||P.x==null){if(OV.hd[i])place(
  g.save();if(r){g.translate(px,py);g.rotate(r);g.translate(-px,-py)}
  figV(g,PAL[i],POSES[p],px-.5*KP,fd,y+bob,KP);g.restore();
  var ly=y+bob+3*KP,c=Math.cos(r),s=Math.sin(r),hx=px-(ly-py)*s,hy=py+(ly-py)*c;
- place(OV.hd[i],hx-5.5*KP,hy-5.5*KP,11*KP,11*KP);OV.hd[i].classList.remove('bk')}
+ place(OV.hd[i],hx-5.5*KP,hy-5.5*KP,11*KP,11*KP);OV.hd[i].classList.remove('bk');
+ if(P.mode==='sit'&&P.sit>=1){for(var k=0;k<3;k++){var a=t/260+k*2.094,sx2=hx+Math.cos(a)*7*KP,sy2=hy-7.5*KP+Math.sin(a)*2*KP;g.save();g.translate(sx2,sy2);g.rotate(t/200+k);g.fillStyle=k===1?'#ffffff':'#ffe27a';g.strokeStyle=INK;g.lineWidth=.35*KP;g.beginPath();
+  for(var q2=0;q2<10;q2++){var aa=-Math.PI/2+q2*Math.PI/5,rr3=(q2%2?.6:1.5)*KP;g.lineTo(Math.cos(aa)*rr3,Math.sin(aa)*rr3)}g.closePath();g.stroke();g.fill();g.restore()}}}
 function fmtT(v){v=Math.max(0,Math.ceil(v));return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')}
 var BAR={f:.5};
 function drawBoard(t){var g=ctx,i;
