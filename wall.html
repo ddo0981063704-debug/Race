@@ -557,6 +557,9 @@ POSES.pushB={ab:POSES.pushA.ab,af:POSES.pushA.af,lb:[[8,19],[12,22],[11,26]],lf:
 /* соперник продавливает: обе ноги упираются сзади, подошвы скользят */
 POSES.skid={ab:POSES.pushA.ab,af:POSES.pushA.af,lb:[[8,19],[5,24],[2,29]],lf:[[10,19],[8,24],[6,29]]};
 /* вылет за кадр: руки и ноги в стороны */
+POSES.load={ab:[[7,9],[6,12],[9,13]],af:[[11,9],[10,12],[13,12]],lb:[[8,19],[6,23],[5,27]],lf:[[10,19],[12,23],[12,27]]};
+/* отбросило толчком: руки вперёд-вверх, ноги заплетаются */
+POSES.stag={ab:[[7,9],[10,6],[12,3]],af:[[11,9],[14,6],[16,4]],lb:[[8,19],[5,23],[3,27]],lf:[[10,19],[11,24],[13,27]]};
 POSES.fly={ab:[[7,9],[4,5],[2,2]],af:[[11,9],[15,5],[17,2]],lb:[[8,19],[5,23],[3,26]],lf:[[10,19],[13,23],[15,26]]};
 var PAL=[null,null],PH=[null,null],CUP=null,BALLUI=[];
 function palP(i){return i===0?{nohead:true,sh:CARS[0].c,sock:CARS[0].c,shorts:'#fbf7ff',skin:'#f1c49c',hair:'#5a3a1a',boot:'#1a1424',acc:'#ffcf4a'}
@@ -778,7 +781,7 @@ function resetRound(){
  pops=[];sparks=[];rings=[];MEGA=[];FL=[];BOLTS=[];hit=[0,0];hype=0;winP=-1;
  for(var i=0;i<2;i++){var P=PL[i];
   if(!P||P.out||P.fly){P=PL[i]=newPl();if(GW){P.x=DIR[i]>0?-24*KP:GW+24*KP;P.enter=true;P.lean=0}}
-  else{P.enter=!!GW;P.sh=0;P.lean=0}}
+  else{P.enter=!!GW;P.sh=0;P.lean=0;P.sv=null;P.kb=null}}
  if(typeof AU!=='undefined')AU.mode='race';
  if(!VW.msgT){document.getElementById('feed').innerHTML='';VW.shown=0;vwRender()}
  document.getElementById('ov').classList.remove('show');
@@ -788,25 +791,28 @@ function resetRound(){
 function gift(user,side,tier,n){n=Math.max(1,n|0);
  if(over||!pts||side<0||side>1||tier<0||tier>2)return;
  var add=Math.min(GOAL-pts[side],PTS[tier]*n);if(add<=0)return;
- pts[side]+=add;shown[side]=pts[side];balls[side]+=n;if(!TM.run&&!finishing)TM.run=true;
+ pts[side]+=add;balls[side]+=n;if(!TM.run&&!finishing)TM.run=true;
  var d=donors[user]||(donors[user]={pts:0,car:side});d.pts+=add;d.car=side;
  var P=PL[side],dr=DIR[side];
- P.sh=.35+tier*.2;P.tier=tier;
- WALL.v+=dr*(.05+tier*.07)*Math.min(2.5,1+(n-1)*.15);WALL.shk=.18+tier*.22;
- hit[side]=.35;sfxGift(tier);sfxKick(tier);hype=Math.min(1,hype+.12+tier*.25);
- /* удар ладонями в стену: кольцо, искры, всплывающие очки над игроком */
- var cx=WALL.x-dr*WW/2,cy=Yg-18*KP,pal=[CARS[side].c,'#ffffff','#ffd23f'];
- rings.push({x:cx,y:cy,t:0,c:tier===2?'#ffcf4a':tier===1?'#38e1ff':CARS[side].c,big:tier});if(rings.length>14)rings.shift();
- for(var k=0;k<6+tier*10;k++){var a=(dr>0?Math.PI:0)+(Math.random()-.5)*2.2,v=(30+Math.random()*70)*KP*(tier===2?1.3:1);
-  sparks.push({x:cx,y:cy+(Math.random()-.5)*10*KP,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:pal[k%3],l:.45+Math.random()*.4})}
+ hit[side]=.35;sfxGift(tier);hype=Math.min(1,hype+.12+tier*.25);
  var px=P&&P.x!=null?P.x:PX[side];
  pops.push({x:px,y:Yg-40*KP,s:'+'+add,n:n,t:0,big:tier===2,ic:giftIc(side,tier),nk:nickCanvas(user)});if(pops.length>12)pops.shift();
- if(tier===1){for(var k1=0;k1<16;k1++){var a1=-Math.PI/2+(Math.random()-.5)*2.4;flame(cx-dr*3*KP,cy+(Math.random()-.5)*16*KP,Math.cos(a1)*(20+Math.random()*40)*KP,Math.sin(a1)*(20+Math.random()*40)*KP,.35+Math.random()*.3,2.4*KP)}}
- if(tier===2){for(var k2=0;k2<26;k2++){var a2=-Math.PI/2+(Math.random()-.5)*3;flame(cx-dr*3*KP,cy+(Math.random()-.5)*20*KP,Math.cos(a2)*(25+Math.random()*60)*KP,Math.sin(a2)*(25+Math.random()*60)*KP,.4+Math.random()*.35,2.8*KP,GOLD)}
-  for(var b=0;b<5;b++)bolt(WALL.x+(Math.random()-.5)*WW,Yg-WH*(.2+Math.random()*.7),Math.random()*6.283,(14+Math.random()*14)*KP,.35+Math.random()*.2,true);
-  MEGA.push({t:0,side:side});if(MEGA.length>2)MEGA.shift();quakeHit(3.5,520);sfxThud(1)}
+ if(tier===2&&P&&!P.fly&&!P.out){
+  /* самый дорогой подарок: игрок отходит на шаг назад, разгоняется и бьёт стену; очки в стене появятся в момент удара */
+  P.sh=1.2;P.tier=2;
+  if(P.sv&&P.sv.ph!=='rec')P.sv.add+=add;else{P.sv={ph:'back',t:0,add:add};sfxTap()}
+ }else{
+  shown[side]=Math.min(pts[side],shown[side]+add);
+  P.sh=.35+tier*.2;P.tier=tier;
+  WALL.v+=dr*(.05+tier*.07)*Math.min(2.5,1+(n-1)*.15);WALL.shk=.18+tier*.22;sfxKick(tier);
+  /* удар ладонями в стену: кольцо, искры */
+  var cx=WALL.x-dr*WW/2,cy=Yg-18*KP,pal=[CARS[side].c,'#ffffff','#ffd23f'];
+  rings.push({x:cx,y:cy,t:0,c:tier===1?'#38e1ff':CARS[side].c,big:tier});if(rings.length>14)rings.shift();
+  for(var k=0;k<6+tier*10;k++){var a=(dr>0?Math.PI:0)+(Math.random()-.5)*2.2,v=(30+Math.random()*70)*KP;
+   sparks.push({x:cx,y:cy+(Math.random()-.5)*10*KP,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:pal[k%3],l:.45+Math.random()*.4})}
+  if(tier===1){for(var k1=0;k1<16;k1++){var a1=-Math.PI/2+(Math.random()-.5)*2.4;flame(cx-dr*3*KP,cy+(Math.random()-.5)*16*KP,Math.cos(a1)*(20+Math.random()*40)*KP,Math.sin(a1)*(20+Math.random()*40)*KP,.35+Math.random()*.3,2.4*KP)}}}
  if(window.CMT){CMT.ev('pushGift',{user:user,tier:tier,n:n,team:CMT.team(side,pname(side))});CMT.scores(pts,GOAL,[CMT.team(0,pname(0)),CMT.team(1,pname(1))])}
- if(pts[side]>=GOAL){over=true;winner=side;TM.run=false;autoWas=!!timer;stopAuto();beginFin(side,false)}
+ if(pts[side]>=GOAL){over=true;winner=side;TM.run=false;autoWas=!!timer;stopAuto();beginFin(side,false);if(P&&P.sv&&P.sv.ph!=='rec')FIN.t=-.6}
 }
 window.addGift=function(o){
  var u=String(o.user||'Guest'),n=o.count||1;
@@ -826,6 +832,17 @@ function finStep(dt){var F=FIN,w=F.w,lo=1-w,d=DIR[w];F.t+=dt;
   for(var k=0;k<30;k++){var a=-Math.PI*Math.random(),v=(30+Math.random()*90)*KP;sparks.push({x:L.x,y:Yg-KP,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.7,c:['#c9b2d6','#8a6f99','#ffd7ea','#ffcf4a'][k%4],l:.5+Math.random()*.4})}
   if(window.CMT)CMT.ev('pushOut',{team:CMT.team(w,pname(w)),lost:CMT.team(lo,pname(lo))})}
  if(u>=1&&!F.done){F.done=true;sfxIn(2)}}
+/* МЕГА-толчок: стена резко уходит к сопернику, соперника отбрасывает на пару шагов */
+function strike(i){var P=PL[i],S=P.sv,d=DIR[i],O=PL[1-i];
+ shown[i]=Math.min(pts[i],shown[i]+S.add);
+ if(!FIN){WALL.v+=d*.55;}WALL.shk=.7;P.sh=.6;
+ var cx=WALL.x-d*WW/2,cy=Yg-18*KP;
+ rings.push({x:cx,y:cy,t:0,c:'#ffcf4a',big:2});rings.push({x:cx,y:cy,t:-.08,c:'#ffffff',big:3});
+ for(var k=0;k<34;k++){var a=-Math.PI/2+(Math.random()-.5)*3;flame(cx-d*3*KP,cy+(Math.random()-.5)*22*KP,Math.cos(a)*(25+Math.random()*70)*KP,Math.sin(a)*(25+Math.random()*70)*KP,.4+Math.random()*.35,3*KP,GOLD)}
+ for(k=0;k<26;k++){var a2=(d>0?Math.PI:0)+(Math.random()-.5)*2.4,v=(50+Math.random()*90)*KP;sparks.push({x:cx,y:cy+(Math.random()-.5)*12*KP,vx:Math.cos(a2)*v,vy:Math.sin(a2)*v,c:['#ffcf4a','#ffffff',CARS[i].c][k%3],l:.5+Math.random()*.4})}
+ for(var b=0;b<7;b++)bolt(WALL.x+(Math.random()-.5)*WW,Yg-WH*(.15+Math.random()*.75),Math.random()*6.283,(16+Math.random()*16)*KP,.4+Math.random()*.25,true);
+ MEGA.push({t:0,side:i});if(MEGA.length>2)MEGA.shift();quakeHit(5,650);sfxThud(2);sfxKick(2);hype=1;
+ if(O&&!O.fly&&!O.out&&!O.enter){O.kb={t:0};O.sv=null;dust(O.x-DIR[1-i]*3*KP,DIR[1-i],10)}}
 function quakeHit(a,ms){QK.amp=a;QK.t0=performance.now();QK.dur=ms}
 
 function timerTick(dt){if(!TM.run||over)return;TM.left-=dt;if(window.CMT)CMT.ev('clock',{left:TM.left,dur:TM.dur});if(TM.left<=0){TM.left=0;TM.run=false;timeUp()}}
@@ -839,10 +856,25 @@ function plStep(i,dt,vx){var P=PL[i],d=DIR[i];if(!P)return;
  if(P.fly){var F=P.fly;F.vy+=520*KP*dt;F.x+=F.vx*dt;F.y+=F.vy*dt;F.r+=F.vr*dt;if(F.x<-70*KP||F.x>GW+70*KP||F.y>GH+70*KP){P.fly=null;P.out=true}return}
  if(P.out)return;
  var cheer=!!(FIN&&FIN.done&&FIN.w===i),adv=vx*d;
- var tl=(cheer||P.enter)?0:.3+(P.sh>0?.1+P.tier*.03:0)+Math.max(-.05,Math.min(.06,adv/(450*KP)));
- P.lean+=(tl-P.lean)*Math.min(1,dt*9);
- var tx=WALL.x-d*(WW/2+reachOf('pushA',P.lean));
+ var tl=(cheer||P.enter)?0:.3+(P.sh>0?.1+P.tier*.03:0)+Math.max(-.05,Math.min(.06,adv/(450*KP))),lk=9;
+ /* разбег перед МЕГА-толчком: шаг назад (корпус выпрямлен, руки у груди) → рывок вперёд → удар */
+ var S=P.sv,off=0,KB2=P.kb;
+ if(S&&!cheer){S.t+=dt;
+  if(S.ph==='back'){var u=Math.min(1,S.t/.42);off=8*KP*Math.sin(u*Math.PI/2);tl=.08;lk=12;if(u>=1){S.ph='hit';S.t=0;sfxTap()}}
+  else if(S.ph==='hit'){var u2=Math.min(1,S.t/.11);off=8*KP*(1-u2*u2);tl=.5;lk=30;if(u2>=1){S.ph='rec';S.t=0;strike(i)}}
+  else{tl=.42;if(S.t>.4)P.sv=null}}
+ /* соперника отбросило: пара шагов назад, качается, потом возвращается к стене */
+ if(KB2&&!S){KB2.t+=dt;var q=KB2.t;off=17*KP*(q<.2?Math.sin(q/.2*Math.PI/2):q<.55?1:Math.max(0,1-(q-.55)/.7));
+  tl=q<.55?-.18:0;lk=14;if(q>=1.25){P.kb=null}}
+ P.lean+=(tl-P.lean)*Math.min(1,dt*lk);
+ var tx=WALL.x-d*(WW/2+reachOf('pushA',Math.max(0,P.lean)))-d*off;
  if(P.x==null)P.x=tx;
+ if(!P.enter&&!cheer&&(S||KB2)){var mv0=tx-P.x;P.x=tx;
+  if(S)P.mode=S.ph==='back'?'load':'push';
+  else if(KB2.t<.55){P.mode='stag';if(KB2.t<.25&&Math.random()<dt*40)dust(P.x-d*3*KP,d,2)}
+  else{P.mode='walkf';P.ph+=Math.abs(mv0)}
+  if(S&&S.ph==='back')P.ph+=Math.abs(mv0);
+  return}
  if(P.enter){var sp=95*KP*dt,dx=tx-P.x;if(Math.abs(dx)<=sp+.5){P.enter=false;P.x=tx;P.mode='push'}else{P.x+=(dx>0?1:-1)*sp;P.ph+=sp;P.fd=dx>0?1:-1;P.mode='walk'}return}
  if(cheer){P.mode='cheer';return}
  var mv=tx-P.x;P.x=tx;
@@ -926,6 +958,9 @@ function drawPlayer(i,t){var P=PL[i];if(!P||P.out||P.x==null){if(OV.hd[i])place(
  if(P.mode==='walk'){var st=Math.floor(P.ph/(3*KP));p='w'+'ABCB'[st%4];fd=P.fd||d;lean=0;bob=(st%2)?-.8*KP:0}
  else if(P.mode==='cheer'){p='cheer';lean=0;bob=-Math.abs(Math.sin(t/110+i))*4*KP}
  else if(P.mode==='skid')p='skid';
+ else if(P.mode==='load'){p=(Math.floor(P.ph/(2.5*KP))%2)?'wB':'load'}
+ else if(P.mode==='stag'){p='stag';bob=-Math.abs(Math.sin(t/70))*.8*KP}
+ else if(P.mode==='walkf'){var st2=Math.floor(P.ph/(3*KP));p='w'+'ABCB'[st2%4];lean=Math.max(0,P.lean);bob=(st2%2)?-.8*KP:0}
  else{p=(Math.floor(P.ph/(5*KP))%2)?'pushB':'pushA';if(P.sh<=0&&!finishing)bob=(Math.random()-.5)*.35*KP}
  shadowE(P.x,16*KP);
  if(P.sh>0&&P.tier>0){g.save();g.globalCompositeOperation='lighter';glow(g,P.x,Yg-16*KP,22*KP,P.tier===2?'#ffb347':'#38e1ff',.3);g.restore()}
@@ -978,7 +1013,7 @@ function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
  drawBoard(t);
  drawFlames(g);drawBolts(g);
  /* кольца от толчков */
- rings.forEach(function(r){var u=r.t/.55;g.save();g.globalCompositeOperation='lighter';g.strokeStyle=rgba(r.c,Math.max(0,.9*(1-u)));g.lineWidth=(1.2+r.big)*KP*(1-u*.6);
+ rings.forEach(function(r){if(r.t<0)return;var u=r.t/.55;g.save();g.globalCompositeOperation='lighter';g.strokeStyle=rgba(r.c,Math.max(0,.9*(1-u)));g.lineWidth=(1.2+r.big)*KP*(1-u*.6);
   g.beginPath();g.arc(r.x,r.y,(3+u*(18+r.big*14))*KP,0,6.2832);g.stroke();g.restore()});
  sparks.forEach(function(p){g.fillStyle=p.c;g.beginPath();g.arc(p.x,p.y,Math.max(.5,K*.6)*Math.min(1,p.l*2),0,6.2832);g.fill()});
  /* МЕГА-ТОЛЧОК */
