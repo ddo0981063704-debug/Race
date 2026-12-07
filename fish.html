@@ -853,7 +853,7 @@ function land(i,C,t){var B=BOATS[i],P=PL[i],d=DIR[i];
  sfxKick(C.tier);
  if(C.tier===1){for(var k1=0;k1<16;k1++){var a1=-Math.PI/2+(Math.random()-.5)*2.4;flame(w[0],w[1],Math.cos(a1)*(20+Math.random()*40)*KP,Math.sin(a1)*(20+Math.random()*40)*KP,.35+Math.random()*.3,2.4*KP)}quakeHit(1.5,250)}
  if(C.tier===2){for(var k3=0;k3<30;k3++){var a3=-Math.PI/2+(Math.random()-.5)*3;flame(w[0],w[1],Math.cos(a3)*(25+Math.random()*70)*KP,Math.sin(a3)*(25+Math.random()*70)*KP,.35+Math.random()*.3,3*KP,GOLD)}
-  for(var b=0;b<7;b++)bolt(w[0]+(Math.random()-.5)*20*KB,w[1]-Math.random()*20*KP,Math.random()*6.283,(16+Math.random()*16)*KP,.4+Math.random()*.25,true);
+  /* молнии у марлина убраны — остаются золотое пламя, MEGA CATCH! и тряска */
   MEGA.push({t:0,side:i});if(MEGA.length>2)MEGA.shift();quakeHit(5,650);sfxThud(2);hype=1;
   /* огромная рыба шлёпается в лодку — по воде идёт волна, лодку соперника качает */
   var O=BOATS[1-i];if(O)O.rock=Math.max(O.rock,.8)}
