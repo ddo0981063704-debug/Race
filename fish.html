@@ -786,12 +786,12 @@ var BL=34,FB=7,PL=[],BOATS=[],rings=[],MEGA=[],FIN=null,SD=[{q:[],cur:null},{q:[
 var FLEN=[8,13,22];/* длина рыбы (в единицах лодки) */
 var T_BITE=.28,T_FIGHT=[.35,.7,1.2],T_FLY=[.55,.65,.8];
 function newPl(){return{lean:0,sh:0,tier:0,joy:0,fly:null,swim:null,out:false}}
-function newBoat(i){return{x:null,enter:false,sink:0,rock:0,tilt:0,pile:[],cnt:0,hold:null}}
+function newBoat(i){return{x:null,enter:false,sink:0,rock:0,tilt:0,pile:[],cnt:0,hold:null,dp:0,dv:0}}
 function bobX(i){var B=BOATS[i],d=DIR[i],x=(B&&B.x!=null)?B.x:PX[i],bx=x+d*(BL/2+16*KB),lim=GW/2-d*5*KB;return d>0?Math.min(bx,lim):Math.max(bx,lim)}
 function gunY(lx){/* высота борта (вверх — минус) в точке lx лодки */return lx<BL*.2?-FB:-FB-(lx-BL*.2)/(BL*.3)*3*KB}
 /* лодка → мир: начало координат — середина лодки на уровне воды, ось x к носу */
 function boatT(i,t){var B=BOATS[i],bob=Math.sin(t/620+i*2.1)*.7*KB,tl=Math.cos(t/780+i)*.025+B.tilt+B.rock*Math.sin(t/90)*.08;
- return{x:B.x,y:Yg+bob+B.sink*(FB+5*KB),r:tl,d:DIR[i]}}
+ return{x:B.x,y:Yg+bob+B.dp+B.sink*(FB+5*KB),r:tl-DIR[i]*B.dp/(BL*1.2),d:DIR[i]}}
 function toW(T,lx,ly){var c=Math.cos(T.r),s=Math.sin(T.r);return[T.x+c*(T.d*lx)-s*ly,T.y+s*(T.d*lx)+c*ly]}
 
 /* ===== матч из трёх раундов (до двух побед) ===== */
@@ -847,7 +847,7 @@ function land(i,C,t){var B=BOATS[i],P=PL[i],d=DIR[i];
  shown[i]=Math.min(pts[i],shown[i]+C.add);
  B.pile.push({tier:C.tier,lx:C.lx,ly:C.ly,a:(Math.random()-.5)*.5,f:Math.random()<.5?1:-1,w:0});B.cnt+=C.n;
  if(B.pile.length>14){var j=0;for(var k=0;k<B.pile.length;k++)if(B.pile[k].tier<B.pile[j].tier)j=k;B.pile.splice(j,1)}
- B.rock=Math.max(B.rock,.25+C.tier*.35);P.sh=.5+C.tier*.3;P.tier=C.tier;if(C.tier>=1)P.joy=C.tier===2?1.3:.6;
+ B.rock=Math.max(B.rock,.25+C.tier*.35);B.dv+=(28+C.tier*30)*KB;B.dsp=C.tier;P.sh=.5+C.tier*.3;P.tier=C.tier;if(C.tier>=1)P.joy=C.tier===2?1.3:.6;
  var T=boatT(i,t),w=toW(T,C.lx,C.ly-2*KB),pal=[CARS[i].c,'#ffffff',C.tier===2?'#ffd23f':'#38e1ff'];
  for(var k2=0;k2<6+C.tier*10;k2++){var a=-Math.PI/2+(Math.random()-.5)*2.6,v=(30+Math.random()*60)*KP;sparks.push({x:w[0],y:w[1],vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:pal[k2%3],l:.4+Math.random()*.4})}
  sfxKick(C.tier);
@@ -887,6 +887,10 @@ function timeUp(){over=true;autoWas=!!timer;stopAuto();var w=pts[0]===pts[1]?-1:
 
 function plStep(i,dt,t){var P=PL[i],B=BOATS[i],d=DIR[i];if(!P||!B)return;
  if(P.sh>0)P.sh-=dt;if(P.joy>0)P.joy-=dt;B.rock=Math.max(0,B.rock-dt*.9);
+ /* лодка окунается в воду от упавшей рыбы и пружинит обратно */
+ var pv=B.dv;B.dv+=(-B.dp*70-B.dv*7)*dt;B.dp+=B.dv*dt;if(B.dp>FB*.9){B.dp=FB*.9;B.dv=Math.min(0,B.dv)}
+ if(B.dsp!=null&&pv>0&&B.dv<=0&&B.dp>.5*KB){var tr=B.dsp;B.dsp=null;var Tb=boatT(i,t);
+  [-.45,.45].forEach(function(f){var sp2=toW(Tb,f*BL,0);splash(sp2[0],Yg,6+tr*6,tr);rings.push({x:sp2[0],y:Yg,t:0,c:'#bff8ff',big:tr})});sfxSplash(Math.max(0,tr-1))}
  if(B.enter){var sp=70*KP*dt,dx=PX[i]-B.x;if(Math.abs(dx)<=sp){B.x=PX[i];B.enter=false}else B.x+=(dx>0?1:-1)*sp;if(Math.random()<dt*20){var T0=boatT(i,t),s0=toW(T0,-BL/2-3*KB,0);splash(s0[0],Yg,1,0)}}
  if(P.fly){var F=P.fly;F.vy+=420*KP*dt;F.x+=F.vx*dt;F.y+=F.vy*dt;F.r+=F.vr*dt;
   if(F.vy>0&&F.y>Yg-2*KP){P.fly=null;P.swim={x:Math.max(8*KP,Math.min(GW-8*KP,F.x)),t:0};splash(F.x,Yg,24,1);rings.push({x:F.x,y:Yg,t:0,c:'#ffffff',big:2});sfxPlop(2)}return}
