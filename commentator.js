@@ -57,7 +57,17 @@
     push1: ['A strong push for {t}.', '{t} gains ground.'],
     push2_u: ['{u} sends the top gift. {t} makes a powerful push.', 'A powerful push for {t}, from {u}.'],
     push2: ['A powerful push for {t}.', '{t} moves the wall a long way.'],
-    push_out: ['{t} pushes {o} out of the screen.', '{o} is pushed out. {t} wins the push.', '{t} wins the push against {o}.']
+    push_out: ['{t} pushes {o} out of the screen.', '{o} is pushed out. {t} wins the push.', '{t} wins the push against {o}.'],
+
+    fish_start: ['The fishing battle has started. Round one.', 'Round one begins. Gifts bring the fish in.', 'Lines are in the water. Round one is underway.'],
+    fish0_u: ['{u} sends a gift. {t} catches a small fish.', 'A small catch for {t}, thanks to {u}.', '{t} reels one in, thanks to {u}.'],
+    fish0: ['{t} catches a small fish.', 'A small catch for {t}.'],
+    fish1_u: ['{u} sends a medium gift. {t} lands a bigger fish.', 'A good catch for {t}, from {u}.'],
+    fish1: ['{t} lands a bigger fish.', 'A good catch for {t}.'],
+    fish2_u: ['{u} sends the top gift. {t} hooks the golden marlin.', 'The golden marlin for {t}, from {u}.'],
+    fish2: ['{t} hooks the golden marlin.', 'The golden marlin goes to {t}.'],
+    fish_big: ['The marlin is in the boat.', 'A clean landing. The marlin is on board.'],
+    fish_out: ['{t} sends a wave. {o} falls into the water.', '{o} is in the water. {t} wins the round.', 'The wave from {t} tips over {o}.']
   };
   var lastIdx = {};
   function pick(key) { var a = P[key]; if (!a) return ''; var i, n = 0; do { i = Math.floor(Math.random() * a.length); n++; } while (a.length > 1 && i === lastIdx[key] && n < 5); lastIdx[key] = i; return a[i]; }
@@ -259,7 +269,7 @@
         var tu = cleanName(d.top);
         say(fill(pick('race_win'), { t: d.team }) + ' ' + (tu ? fill(pick('top'), { u: tu }) : pick('thanks')), 3);
         break; }
-      case 'matchStart': reset(); CLK = { m1: false, s10: false }; say(pick(d.game === 'wall' ? 'wall_start' : 'match_start'), 2); break;
+      case 'matchStart': reset(); CLK = { m1: false, s10: false }; say(pick(d.game === 'wall' ? 'wall_start' : d.game === 'fish' ? 'fish_start' : 'match_start'), 2); break;
       case 'roundStart': reset(); CLK = { m1: false, s10: false }; say(pick(d.round >= 3 ? 'round3' : 'round2'), 2); break;
       case 'ballGift': {
         var t2 = d.tier | 0, n = d.n | 0;
@@ -271,6 +281,13 @@
         if (n3 >= 5 && u) say(fill(pick('combo'), { u: u, n: n3 }), 2);
         else say(fill(pick('push' + t3 + (u ? '_u' : '')), { u: u, t: d.team }), t3 >= 2 ? 2 : t3);
         break; }
+      case 'fishGift': {
+        var t4 = d.tier | 0, n4 = d.n | 0;
+        if (n4 >= 5 && u) say(fill(pick('combo'), { u: u, n: n4 }), 2);
+        else say(fill(pick('fish' + t4 + (u ? '_u' : '')), { u: u, t: d.team }), t4 >= 2 ? 2 : t4);
+        break; }
+      case 'fishCatch': if ((d.tier | 0) >= 2) say(pick('fish_big'), 1); break;
+      case 'fishOut': say(fill(pick('fish_out'), { t: d.team, o: d.lost }), 2); break;
       case 'pushOut': say(fill(pick('push_out'), { t: d.team, o: d.lost }), 2); break;
       case 'ballIn': if ((d.tier | 0) >= 2) say(pick('boom'), 1); break;
       case 'clock':

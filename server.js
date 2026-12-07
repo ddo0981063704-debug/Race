@@ -1,5 +1,5 @@
 // Приёмник подарков TikTok LIVE для «Гонки подарков» и «Футбол-баттла».
-// Открывает меню выбора игры (/), гонку (/race), футбол (/ball), футбол GTA (/gta), стену GTA (/wall) и гонку GTA (/racegta) и передаёт в них подарки из эфира.
+// Открывает меню выбора игры (/), гонку (/race), футбол (/ball), футбол GTA (/gta), стену GTA (/wall), гонку GTA (/racegta) и рыбалку GTA (/fish) и передаёт в них подарки из эфира.
 // Запуск: npm install && node server.js   (на Render всё делается само)
 const http = require('http');
 const fs = require('fs');
@@ -27,6 +27,7 @@ const MENU = path.join(__dirname, 'menu.html');
 const GTA = path.join(__dirname, 'gta.html');
 const WALL = path.join(__dirname, 'wall.html');
 const RACEGTA = path.join(__dirname, 'racegta.html');
+const FISH = path.join(__dirname, 'fish.html');
 const rooms = new Map();
 const cool = new Map(), fails = new Map(), block = new Map(); // время последней попытки и число неудач подряд (по нику) // ник → { clients, conn, state, retry, stop }
 
@@ -131,7 +132,7 @@ function leave(room, res) {
 // ===== Раздача файлов (оптимизировано) =====
 // Файлы игр читаются с диска один раз и держатся в памяти уже сжатыми (gzip):
 // телефон скачивает в 4–5 раз меньше, а при повторном открытии (ETag) — вообще ничего, если игра не менялась.
-const PAGES = { '/': MENU, '/menu': MENU, '/race': GAME, '/index': GAME, '/ball': BALL, '/gta': GTA, '/wall': WALL, '/racegta': RACEGTA };
+const PAGES = { '/': MENU, '/menu': MENU, '/race': GAME, '/index': GAME, '/ball': BALL, '/gta': GTA, '/wall': WALL, '/racegta': RACEGTA, '/fish': FISH };
 const FILES = new Map(); // путь → { raw, gz, etag, mtime }
 function load(file, cb) {
   fs.stat(file, (err, st) => {
@@ -156,7 +157,7 @@ function serve(req, res, file, type, cache) {
   });
 }
 // прогреваем кэш сразу при запуске, чтобы первое открытие игры было быстрым
-[MENU, GAME, BALL, GTA, WALL, RACEGTA, path.join(__dirname, 'commentator.js')].forEach((f) => load(f, () => {}));
+[MENU, GAME, BALL, GTA, WALL, RACEGTA, FISH, path.join(__dirname, 'commentator.js')].forEach((f) => load(f, () => {}));
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -189,4 +190,4 @@ const server = http.createServer((req, res) => {
   res.writeHead(404); res.end('not found');
 });
 
-server.listen(PORT, () => console.log('Меню: http://localhost:' + PORT + '   Гонка: /race   Футбол: /ball   Футбол GTA: /gta   Стена GTA: /wall   Гонка GTA: /racegta'));
+server.listen(PORT, () => console.log('Меню: http://localhost:' + PORT + '   Гонка: /race   Футбол: /ball   Футбол GTA: /gta   Стена GTA: /wall   Гонка GTA: /racegta   Рыбалка GTA: /fish'));
