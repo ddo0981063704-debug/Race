@@ -116,4 +116,14 @@ function handle(url, res) {
     .then((bufs) => send(Buffer.concat(bufs)), () => { res.writeHead(502, { 'Cache-Control': 'no-store' }); res.end('tts failed'); });
 }
 
-module.exports = { handle, VOICES, available: () => !!WS, _plan: plan };
+// диагностика: /ttscheck — пробует озвучить короткую фразу английским и русским голосом
+let lastErr = '';
+function check(res) {
+  const t0 = Date.now(), one = (v, t) => synth(t, v, 0, 0, 0, 0).then((b) => ({ voice: v, ok: true, bytes: b.length }), (e) => ({ voice: v, ok: false, err: String(e && e.message || e) }));
+  Promise.all([one('en-US-AndrewMultilingualNeural', 'Test.'), one('ru-RU-DmitryNeural', 'Проверка.')]).then((r) => {
+    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify({ ws: !!WS, paused: Math.max(0, Math.round((pauseUntil - Date.now()) / 1000)), fails, ms: Date.now() - t0, results: r }));
+  });
+}
+
+module.exports = { handle, check, VOICES, available: () => !!WS, _plan: plan };

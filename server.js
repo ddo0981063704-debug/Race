@@ -180,6 +180,7 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ race: true, ball: true, connector: !!Conn, tts: TTS.available() }));
   }
   if (url.pathname === '/tts') return TTS.handle(url, res);
+  if (url.pathname === '/ttscheck') return TTS.check(res);
   if (url.pathname === '/events') {
     const nick = String(url.searchParams.get('u') || '').trim().replace(/^@/, '');
     if (!/^[\w.]{1,40}$/.test(nick)) { res.writeHead(400); return res.end('bad nick'); }
