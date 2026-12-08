@@ -1,4 +1,5 @@
 // Приёмник подарков TikTok LIVE для «Гонки подарков» и «Футбол-баттла».
+// Кроме подарков пересылает в игры лайки, комментарии, подписки и репосты (эффекты вовлечения — engage.js).
 // Открывает меню выбора игры (/), гонку (/race), футбол (/ball), футбол GTA (/gta), стену GTA (/wall), гонку GTA (/racegta) и рыбалку GTA (/fish) и передаёт в них подарки из эфира.
 // Запуск: npm install && node server.js   (на Render всё делается само)
 const http = require('http');
@@ -19,6 +20,10 @@ const EV = {
   DISC: CE.DISCONNECTED || 'disconnected',
   ERR: CE.ERROR || 'error',
   ROOM: WE.ROOM_USER || 'roomUser',
+  LIKE: WE.LIKE || 'like',
+  CHAT: WE.CHAT || 'chat',
+  FOLLOW: WE.FOLLOW || 'follow',
+  SHARE: WE.SHARE || 'share',
 };
 const PORT = process.env.PORT || 3000;
 const GAME = path.join(__dirname, 'index.html');
@@ -52,6 +57,10 @@ function pickGift(d) {
   };
 }
 
+// лайки, комментарии, подписки, репосты — для эффектов вовлечения в играх
+function pickUser(d) { const u = (d && d.user) || {}; return { uniqueId: u.uniqueId || (d && d.uniqueId) || '', nickname: u.nickname || (d && d.nickname) || '' }; }
+function num(v) { v = +v; return isFinite(v) ? v : 0; }
+
 function connect(room) {
   clearTimeout(room.retry);
   if (!Conn) { status(room, 'err', 'на сервере не установлен tiktok-live-connector'); return; }
@@ -62,6 +71,11 @@ function connect(room) {
   status(room, 'wait', 'подключаюсь к эфиру @' + room.nick + '…');
 
   conn.on(EV.GIFT, (d) => { if (room.conn === conn) broadcast(room, { event: 'gift', data: pickGift(d) }); });
+  const fwd = (ev, fn) => conn.on(ev, (d) => { if (room.conn !== conn || !room.clients.size) return; try { const x = fn(d || {}); if (x) broadcast(room, x); } catch (e) {} });
+  fwd(EV.LIKE, (d) => ({ event: 'like', data: { user: pickUser(d), likeCount: Math.max(1, num(d.likeCount) || 1), totalLikeCount: num(d.totalLikeCount) } }));
+  fwd(EV.CHAT, (d) => { const c = String(d.comment || '').slice(0, 120); return c ? { event: 'chat', data: { user: pickUser(d), comment: c } } : null; });
+  fwd(EV.FOLLOW, (d) => ({ event: 'follow', data: { user: pickUser(d) } }));
+  fwd(EV.SHARE, (d) => ({ event: 'share', data: { user: pickUser(d) } }));
   conn.on(EV.ROOM, (d) => { if (room.conn === conn && d && d.viewerCount != null) { room.viewers = { event: 'roomUser', data: { viewerCount: d.viewerCount } }; broadcast(room, room.viewers); } });
   conn.on(EV.END, () => { if (room.conn === conn) retryLater(room, 'эфир завершён — жду новый эфир…', 30000); });
   conn.on(EV.DISC, () => { if (room.conn === conn) retryLater(room, 'связь с эфиром потеряна — переподключаюсь…', 10000); });
@@ -157,7 +171,7 @@ function serve(req, res, file, type, cache) {
   });
 }
 // прогреваем кэш сразу при запуске, чтобы первое открытие игры было быстрым
-[MENU, GAME, BALL, GTA, WALL, RACEGTA, FISH, path.join(__dirname, 'commentator.js')].forEach((f) => load(f, () => {}));
+[MENU, GAME, BALL, GTA, WALL, RACEGTA, FISH, path.join(__dirname, 'commentator.js'), path.join(__dirname, 'engage.js')].forEach((f) => load(f, () => {}));
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -185,6 +199,7 @@ const server = http.createServer((req, res) => {
     '/ball.webmanifest': 'application/manifest+json', '/ball-180.png': 'image/png', '/ball-192.png': 'image/png', '/ball-512.png': 'image/png' };
   if (STATIC[url.pathname]) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), STATIC[url.pathname], 'public, max-age=86400');
   if (url.pathname === '/commentator.js') return serve(req, res, path.join(__dirname, 'commentator.js'), 'application/javascript; charset=utf-8');
+  if (url.pathname === '/engage.js') return serve(req, res, path.join(__dirname, 'engage.js'), 'application/javascript; charset=utf-8');
   const page = PAGES[url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/'];
   if (page) return serve(req, res, page, 'text/html; charset=utf-8');
   res.writeHead(404); res.end('not found');

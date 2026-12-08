@@ -1677,5 +1677,15 @@ build();start();ttInit();requestAnimationFrame(loop);
  document.addEventListener('visibilitychange',function(){n=0;t0=performance.now();bad=0});
 })();
 </script>
+<script>
+/* вовлечение зрителей: лайки, комменты, подписки, репосты, подсказки EN+RU (общий модуль engage.js) */
+window.ENGAGE_GAME={id:'wall',mode:'field',style:'gta',
+ host:function(){return document.getElementById('ovl')},
+ n:function(){return 2},color:function(i){return CARS[i].c},en:function(i){return CARS[i].en},label:function(i){return LABELS[i]},
+ free:function(u,i){gift(u,i,0,1)},canFree:function(i,cap){return !!pts&&pts[i]+PTS[0]<=GOAL*cap},
+ freeWord:'PUSH',freeShortRu:'ТОЛЧОК',freeRu:'бесплатный толчок',freeSay:['push','бесплатный толчок'],
+ hints:{gift:["🎁 GIFT = PUSH THE WALL", "🎁 ПОДАРОК = ТОЛКНИ СТЕНУ"],giftSay:["Send a gift, and your player pushes the wall.", "Отправь подарок, и твой игрок толкнёт стену."],big:["🏆 BIG GIFT = STRONGER PUSH", "🏆 ДОРОЖЕ ПОДАРОК = СИЛЬНЕЕ ТОЛЧОК"],bigSay:["Bigger gifts push the wall harder.", "Чем дороже подарок, тем сильнее толчок."]}};
+</script>
+<script src="/engage.js"></script>
 </body>
 </html>

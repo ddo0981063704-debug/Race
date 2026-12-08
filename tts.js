@@ -10,7 +10,8 @@ const CHROMIUM = '143.0.3650.75';
 const MAJOR = CHROMIUM.split('.')[0];
 const WSS = 'wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=' + TOKEN;
 const VOICES = ['en-US-AndrewMultilingualNeural', 'en-US-BrianMultilingualNeural', 'en-US-AvaMultilingualNeural', 'en-US-EmmaMultilingualNeural', 'en-US-GuyNeural', 'en-US-AndrewNeural', 'en-US-BrianNeural', 'en-US-ChristopherNeural', 'en-US-EricNeural', 'en-US-RogerNeural',
-  'en-GB-RyanNeural', 'en-GB-ThomasNeural', 'en-AU-WilliamNeural', 'en-US-AriaNeural', 'en-US-JennyNeural', 'en-US-AvaNeural', 'en-US-EmmaNeural'];
+  'en-GB-RyanNeural', 'en-GB-ThomasNeural', 'en-AU-WilliamNeural', 'en-US-AriaNeural', 'en-US-JennyNeural', 'en-US-AvaNeural', 'en-US-EmmaNeural',
+  'ru-RU-DmitryNeural', 'ru-RU-SvetlanaNeural', 'ru-RU-DariyaNeural']; // русские — для подсказок по-русски
 let skew = 0; // разница часов с сервером Microsoft, с
 const MUID = crypto.randomBytes(16).toString('hex').toUpperCase();
 
@@ -50,7 +51,7 @@ function synth(text, voice, rate, pitch, tries, vol) {
     ws.on('open', () => {
       ws.send('X-Timestamp:' + stamp() + '\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n' +
         '{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"false"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n');
-      const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='en-US'><voice name='" + voice + "'>" +
+      const ssml = "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" + (voice.slice(0, 5) || 'en-US') + "'><voice name='" + voice + "'>" +
         "<prosody pitch='" + (pitch >= 0 ? '+' : '') + pitch + "Hz' rate='" + (rate >= 0 ? '+' : '') + rate + "%' volume='+" + (vol | 0) + "%'>" + esc(text) + '</prosody></voice></speak>';
       ws.send('X-RequestId:' + id + '\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:' + stamp() + 'Z\r\nPath:ssml\r\n\r\n' + ssml);
     });
@@ -103,7 +104,7 @@ function plan(text, x, baseR, baseP) {
 }
 
 function handle(url, res) {
-  const text = String(url.searchParams.get('t') || '').replace(/[^A-Za-z0-9 ,.!?'\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
+  const text = String(url.searchParams.get('t') || '').replace(/[^A-Za-zА-Яа-яЁё0-9 ,.!?'\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
   const voice = VOICES.includes(url.searchParams.get('v')) ? url.searchParams.get('v') : VOICES[0];
   const rate = Math.max(-30, Math.min(40, Math.round(+url.searchParams.get('r') || 0)));
   const pitch = Math.max(-20, Math.min(30, Math.round(+url.searchParams.get('p') || 0)));

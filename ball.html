@@ -1606,5 +1606,15 @@ build();start();ttInit();requestAnimationFrame(loop);
  document.addEventListener('visibilitychange',function(){n=0;t0=performance.now();bad=0});
 })();
 </script>
+<script>
+/* вовлечение зрителей: лайки, комменты, подписки, репосты, подсказки EN+RU (общий модуль engage.js) */
+window.ENGAGE_GAME={id:'ball',mode:'field',style:'pix',
+ host:function(){return document.getElementById('ovl')},
+ n:function(){return 2},color:function(i){return CARS[i].c},en:function(i){return CARS[i].en},label:function(i){return LABELS[i]},
+ free:function(u,i){gift(u,i,0,1)},canFree:function(i,cap){return !!pts&&pts[i]+PTS[0]<=GOAL*cap},
+ freeWord:'BALL',freeShortRu:'МЯЧ',freeRu:'бесплатный мяч',freeSay:['ball','бесплатный мяч'],
+ hints:{gift:["🎁 GIFT = KICK A BALL", "🎁 ПОДАРОК = УДАР МЯЧОМ"],giftSay:["Send a gift, and your player kicks a ball.", "Отправь подарок, и твой игрок ударит по мячу."],big:["🏆 BIG GIFT = MORE POINTS", "🏆 ДОРОЖЕ ПОДАРОК = БОЛЬШЕ ОЧКОВ"],bigSay:["Bigger gifts mean bigger balls and more points.", "Чем дороже подарок, тем больше мяч и больше очков."]}};
+</script>
+<script src="/engage.js"></script>
 </body>
 </html>

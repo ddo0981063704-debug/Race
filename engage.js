@@ -1,0 +1,335 @@
+/* ================= ВОВЛЕЧЕНИЕ ЗРИТЕЛЕЙ (общий модуль для всех игр) =================
+   Лайки, комментарии, подписки и репосты из эфира → эффекты на экране игры:
+   • зритель пишет номер (1, 2 …) — вступает в команду, его ник всплывает;
+   • лайки заполняют шкалу команды, полная шкала = бесплатный подарок самого дешёвого уровня
+     (лайки не дотягивают команду выше 90% цели — добить может только подарок);
+   • подписка и репост — ник крупно на экране + буст шкалы лайков;
+   • таблица TOP FANS, подсказки «как играть» на двух языках (EN + RU);
+   • комментатор читает подсказки вслух (то EN, то RU), когда 5 с ничего не происходит.
+   Игра подключает модуль так:  <script>window.ENGAGE_GAME={…}</script><script src="/engage.js"></script>
+   Всё, что видят зрители, — на английском и русском; настройки — на русском. */
+(function () {
+  var G = window.ENGAGE_GAME; if (!G) return;
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var KEY = 'eng_' + (G.id || 'game');
+  var CFG = { likes: true, hints: true, top: true, th: 200, lang: 'both', voice: 'mix', vint: 5 };
+  try { var c0 = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c0) for (var k in c0) CFG[k] = c0[k]; } catch (e) {}
+  if ([5, 10, 15, 20].indexOf(+CFG.vint) < 0) CFG.vint = 5;
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(CFG)); } catch (e) {} }
+  var ST = { fans: {}, cnt: [], L: [], lastLiker: [], gen: null, hintI: 0, cur: 0, idle: Date.now() + 3000, vlang: 'ru', auto: null };
+  var STRIP = G.mode === 'strip', PIX = G.style === 'pix', CAP = 0.9;
+  function N() { return Math.max(1, G.n() | 0); }
+  function sync() { var n = N(); for (var i = 0; i < n; i++) { if (ST.cnt[i] == null) ST.cnt[i] = 0; if (ST.L[i] == null) ST.L[i] = 0; } }
+
+  /* ---------- названия команд ---------- */
+  var RU = { RED: ['КРАСНЫЕ', 'красных'], BLUE: ['СИНИЕ', 'синих'], GREEN: ['ЗЕЛЁНЫЕ', 'зелёных'], YELLOW: ['ЖЁЛТЫЕ', 'жёлтых'], PURPLE: ['ФИОЛЕТОВЫЕ', 'фиолетовых'],
+    ORANGE: ['ОРАНЖЕВЫЕ', 'оранжевых'], PINK: ['РОЗОВЫЕ', 'розовых'], CYAN: ['БИРЮЗОВЫЕ', 'бирюзовых'], LIME: ['САЛАТОВЫЕ', 'салатовых'], WHITE: ['БЕЛЫЕ', 'белых'] };
+  function label(i) { var l = G.label ? G.label(i) : ''; return l ? String(l) : ''; }
+  function enName(i) { return (label(i) || G.en(i) || String(i + 1)).toUpperCase(); }
+  function ruName(i) { var l = label(i); if (l) return l.toUpperCase(); var r = RU[String(G.en(i)).toUpperCase()]; return r ? r[0] : String(i + 1); }
+  function enSay(i) { var l = label(i) || G.en(i) || String(i + 1); return /^[A-Z ]+$/.test(l) ? l.charAt(0) + l.slice(1).toLowerCase() : l; }
+  function ruSay(i) { var l = label(i); if (l) return l; var r = RU[String(G.en(i)).toUpperCase()]; return r ? r[1] : 'номер ' + (i + 1); }
+  function col(i) { return G.color(i); }
+  function nk(u) { u = String(u || 'Guest').replace(/^@/, ''); return u.length > 14 ? u.slice(0, 13) + '…' : u; }
+
+  /* ---------- стили ---------- */
+  var F_EN = PIX ? "'Press Start 2P',ui-monospace,monospace" : 'Oswald,"Arial Narrow",Impact,sans-serif',
+      F_RU = PIX ? 'ui-monospace,Menlo,"Courier New",monospace' : 'Montserrat,system-ui,-apple-system,sans-serif',
+      RAD = PIX ? '0' : 'calc(2.4*var(--u))', EK = PIX ? .72 : 1; /* пиксельный шрифт шире — делаем мельче */
+  var css = '' +
+    '#eng{position:absolute;inset:0;pointer-events:none;container-type:size;--u:min(1cqw,1.5cqh);--ek:' + EK + ';font-family:' + F_EN + ';color:#fff;z-index:4}' +
+    '#eng .em{position:absolute;bottom:1.4cqh;width:19cqw;background:rgba(14,4,26,.74);border:' + (PIX ? '2px' : '1px') + ' solid var(--c);border-radius:' + RAD + ';padding:calc(1.1*var(--u)) calc(1.6*var(--u));box-shadow:0 0 calc(2.5*var(--u)) color-mix(in srgb,var(--c) 45%,transparent)}' +
+    '#eng .em.l{left:1.5cqw}#eng .em.r{right:1.5cqw}' +
+    '#eng .em .t{text-align:center;white-space:nowrap;font-size:calc(3.1*var(--ek)*var(--u));line-height:1.2}' +
+    '#eng .em .bar{height:calc(2.2*var(--u));margin:calc(.8*var(--u)) 0;background:rgba(255,255,255,.12);border-radius:' + (PIX ? '0' : '9px') + ';overflow:hidden}' +
+    '#eng .em .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5fa2,#ff2d55);box-shadow:0 0 calc(2*var(--u)) #ff2d55;transition:width .25s}' +
+    '#eng .em.full .bar i{background:linear-gradient(90deg,#ffe27a,#ff9a3c)}' +
+    '#eng .em .f{text-align:center;font-size:calc(2.7*var(--u));font-family:' + F_RU + ';font-weight:800;white-space:nowrap}' +
+    '#eng .tf{position:absolute;left:1.5cqw;top:var(--tfy,14cqh);width:' + (PIX ? 28 : 24) + 'cqw;background:rgba(14,4,26,.72);border:1px solid rgba(255,197,107,.6);border-radius:' + RAD + ';padding:calc(1*var(--u)) calc(1.6*var(--u));display:none}' +
+    '#eng .tf.on{display:block}#eng .tf h4{margin:0 0 calc(.5*var(--u));font-size:calc(2.8*var(--ek)*var(--u));color:#ffc56b;text-align:center;letter-spacing:1px;font-weight:700}' +
+    '#eng .tf div{display:flex;align-items:center;gap:calc(1*var(--u));font-size:calc(2.8*var(--u));line-height:1.35;white-space:nowrap;font-family:' + F_RU + ';font-weight:800}' +
+    '#eng .tf div s{text-decoration:none;flex:1;overflow:hidden;text-overflow:ellipsis}#eng .tf div u{text-decoration:none;color:#ffe27a}' +
+    '#eng .tf div i{width:calc(1.8*var(--u));height:calc(1.8*var(--u));border-radius:50%;flex:none}' +
+    '#eng .hint{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--hy,1.4cqh);width:var(--hw,56cqw);text-align:center;background:linear-gradient(180deg,rgba(30,6,44,.92),rgba(8,2,16,.92));border:2px solid #ffc56b;border-radius:' + RAD + ';padding:calc(1*var(--u)) calc(1.6*var(--u));box-shadow:0 0 calc(3*var(--u)) rgba(255,197,107,.45);transition:opacity .3s,transform .3s}' +
+    '#eng .hint p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}' +
+    '#eng .hint .en{font-size:calc(3.4*var(--ek)*var(--u));font-weight:700;letter-spacing:.4px}' +
+    '#eng .hint .ru{font-size:calc(2.9*var(--u));color:#ffe27a;font-family:' + F_RU + ';font-weight:800;margin-top:calc(.3*var(--u))}' +
+    '#eng .hint.one .en{font-size:calc(3.6*var(--ek)*var(--u))}#eng .hint.one .ru{font-size:calc(3.4*var(--u))}' +
+    '#eng .hint em{font-style:normal;color:var(--c)}#eng .hint.off{opacity:0;transform:translateX(-50%) translateY(calc(1.5*var(--u)))}' +
+    '#eng .hint.pop{animation:engPop .45s ease-out}@keyframes engPop{0%{transform:translateX(-50%) scale(.9)}60%{transform:translateX(-50%) scale(1.05)}100%{transform:translateX(-50%) scale(1)}}' +
+    '#eng .toasts{position:absolute;left:var(--tl,26cqw);right:var(--tl,26cqw);top:var(--ty,14cqh);display:flex;flex-direction:column;align-items:center;gap:calc(1*var(--u))}' +
+    '#eng .toast{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(3*var(--ek)*var(--u));padding:calc(1.2*var(--u)) calc(3*var(--u));border-radius:' + RAD + ';background:linear-gradient(180deg,rgba(40,8,50,.95),rgba(14,4,26,.95));border:2px solid var(--c,#ff3d8b);box-shadow:0 0 calc(3*var(--u)) color-mix(in srgb,var(--c,#ff3d8b) 60%,transparent);animation:engIn .35s ease-out,engOut .4s ease-in forwards;animation-delay:0s,var(--d,2.6s)}' +
+    '#eng .toast.big{font-size:calc(3.4*var(--ek)*var(--u));padding:calc(1.6*var(--u)) calc(3.6*var(--u))}#eng .toast.sm{font-size:calc(2.5*var(--ek)*var(--u));border-width:1px}' +
+    '#eng .toast b{color:var(--c,#ffc56b)}' +
+    '@keyframes engIn{from{transform:translateY(-3cqw) scale(.85);opacity:0}to{transform:none;opacity:1}}@keyframes engOut{to{transform:translateY(-2cqw);opacity:0}}' +
+    '#eng .ht{position:absolute;font-size:calc(4.2*var(--u));animation:engHeart 1.6s ease-out forwards;will-change:transform,opacity}' +
+    '@keyframes engHeart{0%{transform:translate(0,0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx),-34cqh) scale(1.15);opacity:0}}' +
+    /* полоса для гонок: подсказка сверху, шкалы всех машин снизу */
+    '#eng.strip{--u:min(1.25cqw,3.6cqh)}#eng.strip .hint{bottom:auto;top:3cqh;width:94cqw}' +
+    '#eng.strip .ems{position:absolute;left:1.5cqw;right:1.5cqw;bottom:4cqh;display:flex;gap:1.5cqw}' +
+    '#eng.strip .em{position:static;flex:1 1 0;width:auto;padding:calc(.6*var(--u)) calc(1*var(--u))}' +
+    '#eng.strip .em .t{font-size:calc(2.6*var(--ek)*var(--u))}#eng.strip .em .f{font-size:calc(2.4*var(--u))}#eng.strip .em .bar{height:calc(1.6*var(--u));margin:calc(.5*var(--u)) 0}' +
+    '#engt{position:absolute;inset:0;pointer-events:none;container-type:size;--u:min(1cqw,2.4cqh);--ek:' + EK + ';font-family:' + F_EN + ';color:#fff;z-index:4}' +
+    '#engt .toasts{position:absolute;left:8cqw;right:8cqw;top:6cqh;display:flex;flex-direction:column;align-items:center;gap:calc(1*var(--u))}' +
+    '#engt .toast{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(3.4*var(--ek)*var(--u));padding:calc(1.2*var(--u)) calc(3*var(--u));border-radius:' + RAD + ';background:linear-gradient(180deg,rgba(40,8,50,.95),rgba(14,4,26,.95));border:2px solid var(--c,#ff3d8b);animation:engIn .35s ease-out,engOut .4s ease-in forwards;animation-delay:0s,var(--d,2.6s)}' +
+    '#engt .toast b{color:var(--c,#ffc56b)}#engt .toast.big{font-size:calc(3.8*var(--ek)*var(--u))}#engt .toast.sm{font-size:calc(2.8*var(--ek)*var(--u));border-width:1px}' +
+    '#engt .ht{position:absolute;font-size:calc(5*var(--u));animation:engHeart2 1.4s ease-out forwards}@keyframes engHeart2{0%{transform:scale(.6);opacity:0}15%{opacity:1}100%{transform:translate(var(--dx),-60cqh) scale(1.1);opacity:0}}' +
+    /* тест-кнопки и настройки */
+    '#engbar{display:none;flex-wrap:wrap;gap:6px;margin-top:8px}body.engtest #engbar{display:flex}' +
+    '#engbar button{flex:1 1 auto;margin:0;min-height:40px;font-size:13px;padding:6px 8px}#engbar button.on{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26;background:#1f8b5c}' +
+    '#engtb{flex:none;margin:0;min-width:48px;padding:0 6px;font-size:20px}body.engtest #engtb{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26;background:#1f8b5c}' +
+    '#engset select{flex:1;min-height:38px;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px}' +
+    '#engset .rng{flex:1 1 auto}';
+  var stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
+  if (G.vars) { var vs = ''; for (var v in G.vars) vs += '--' + v + ':' + G.vars[v] + ';'; stl.textContent += '#eng{' + vs + '}'; }
+
+  /* ---------- разметка ---------- */
+  var host = G.host(), E = document.createElement('div'); E.id = 'eng';
+  if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+  var TQ, TH = null;
+  function meters() { var n = N(), h = ''; for (var i = 0; i < n; i++) h += '<div class="em' + (STRIP ? '' : (i ? ' r' : ' l')) + '" id="engM' + i + '" style="--c:' + col(i) + '"><div class="t"></div><div class="bar"><i></i></div><div class="f"></div></div>'; return h; }
+  if (STRIP) {
+    E.className = 'strip'; E.innerHTML = '<div class="hint" id="engH"></div><div class="ems" id="engEms">' + meters() + '</div>';
+    var th = G.toastHost ? G.toastHost() : null; if (th) { if (getComputedStyle(th).position === 'static') th.style.position = 'relative'; TH = document.createElement('div'); TH.id = 'engt'; TH.innerHTML = '<div class="toasts" id="engT"></div>'; th.appendChild(TH); }
+  } else {
+    E.innerHTML = '<div class="toasts" id="engT"></div><div class="tf" id="engTop"><h4>TOP FANS</h4><div></div><div></div><div></div></div><div class="hint" id="engH"></div>' + meters();
+  }
+  host.appendChild(E); TQ = $('engT'); sync();
+  var NB = N(); /* если число участников поменялось (гонка GTA) — перерисовываем шкалы */
+  function rebuild() { var n = N(); if (n === NB) return; NB = n; sync();
+    if (STRIP) $('engEms').innerHTML = meters(); else { E.querySelectorAll('.em').forEach(function (x) { x.remove(); }); E.insertAdjacentHTML('beforeend', meters()); } ui(); }
+
+  /* ---------- всплывающие сообщения ---------- */
+  function toast(html, c, size, ms) {
+    if (!TQ) return; var d = document.createElement('div'); d.className = 'toast' + (size ? ' ' + size : ''); d.style.setProperty('--c', c || '#ff3d8b');
+    ms = ms || 2600; d.style.setProperty('--d', (ms / 1000) + 's'); d.innerHTML = html; TQ.appendChild(d);
+    while (TQ.children.length > (size === 'big' ? 2 : 3)) TQ.removeChild(TQ.firstChild);
+    setTimeout(function () { if (d.parentNode) d.parentNode.removeChild(d); }, ms + 450);
+  }
+  var HN = 0;
+  function hearts(side, n) {
+    n = Math.min(n, 6); var box = STRIP ? TH : E; if (!box) return; var m = N();
+    for (var k = 0; k < n; k++) {
+      if (HN > 40) return; HN++; var h = document.createElement('span'); h.className = 'ht'; h.textContent = Math.random() < .8 ? '❤️' : '💖';
+      if (STRIP) { h.style.left = ((side + .5) / m * 100 - 3 + Math.random() * 6) + 'cqw'; h.style.bottom = '0'; h.style.setProperty('--dx', ((Math.random() - .5) * 10) + 'cqw'); }
+      else { h.style.left = (side ? 78 : 4) + Math.random() * 16 + 'cqw'; h.style.bottom = (10 + Math.random() * 4) + 'cqh'; h.style.setProperty('--dx', ((side ? -1 : 1) * Math.random() * 14) + 'cqw'); }
+      h.style.animationDelay = (k * .08) + 's'; box.appendChild(h);
+      setTimeout(function (x) { return function () { HN--; if (x.parentNode) x.parentNode.removeChild(x); }; }(h), 1800 + k * 80);
+    }
+  }
+
+  /* ---------- команды ---------- */
+  function join(user, side, quiet) {
+    var u = String(user), f = ST.fans[u]; if (f === side || side < 0 || side >= N()) return; sync();
+    if (f != null && ST.cnt[f] > 0) ST.cnt[f]--; ST.fans[u] = side; ST.cnt[side]++;
+    if (!quiet) toast('<b>' + esc(nk(u)) + '</b> JOINED ' + esc(enName(side)), col(side), 'sm', 1800); ui();
+  }
+  function teamOf(user) {
+    var f = ST.fans[String(user)]; if (f != null && f < N()) return f; sync();
+    var n = N(), min = Infinity, a = []; for (var i = 0; i < n; i++) { if (ST.cnt[i] < min) { min = ST.cnt[i]; a = [i]; } else if (ST.cnt[i] === min) a.push(i); }
+    var s = a[Math.floor(Math.random() * a.length)]; join(user, s); return s;
+  }
+  function parseTeam(t) {
+    t = String(t || '').trim().toLowerCase().replace(/[!.,]+$/, ''); var n = N();
+    var d = t.match(/^#?(\d)$/); if (d) { var x = +d[1] - 1; return x >= 0 && x < n ? x : -1; }
+    for (var i = 0; i < n; i++) { var e = String(G.en(i) || '').toLowerCase(), r = RU[String(G.en(i)).toUpperCase()], l = label(i).toLowerCase();
+      if (t && (t === e || (l && t === l) || (r && (t === r[0].toLowerCase() || t === r[1] || t.indexOf(r[1].slice(0, 4)) === 0)))) return i; }
+    if (n === 2) { if (/^(🔴|❤️|❤)$/.test(t)) return 0; if (/^(🔵|💙)$/.test(t)) return 1; }
+    return -1;
+  }
+
+  /* ---------- события ---------- */
+  function freeGift(s) {
+    if (typeof over !== 'undefined' && over) return;
+    if (G.canFree && !G.canFree(s, CAP)) { toast('❤ MAX · <b>GIFT TO WIN!</b>', col(s), 'big', 3200); return; }
+    if (G.free(ST.lastLiker[s] || 'Fans', s) !== false) toast('❤ FREE ' + esc(G.freeWord || 'BALL') + ' · <b>' + esc(enName(s)) + '</b>', col(s), 'big');
+  }
+  function like(user, n, side) {
+    n = Math.max(1, n | 0); sync(); var s = side != null ? side : teamOf(user); if (s >= N()) return;
+    ST.lastLiker[s] = String(user); ST.L[s] += n; hearts(s, Math.ceil(n / 3));
+    if (CFG.likes) { var g = 0; while (ST.L[s] >= CFG.th && g++ < 5) { ST.L[s] -= CFG.th; freeGift(s); } }
+    ui();
+  }
+  function chat(user, text) { var t = parseTeam(text); if (t >= 0) join(user, t); }
+  function follow(user) { var s = teamOf(user); toast('⭐ <b>' + esc(nk(user)) + '</b> FOLLOWED!', '#ffc56b', 'big', 3200); like(user, Math.round(CFG.th * .1), s); }
+  function share(user) { var s = teamOf(user); toast('🔁 <b>' + esc(nk(user)) + '</b> SHARED!', '#38e1ff', 'big', 3200); like(user, Math.round(CFG.th * .15), s); }
+  window.ENGAGE = { like: like, chat: chat, follow: follow, share: share, join: join, cfg: CFG };
+
+  /* ---------- отрисовка ---------- */
+  function ui() {
+    var n = N(); sync();
+    for (var i = 0; i < n; i++) {
+      var m = $('engM' + i); if (!m) continue;
+      m.querySelector('.t').textContent = (STRIP ? (i + 1) + ' ' : '') + '❤ ' + (CFG.likes ? Math.floor(ST.L[i]) + (STRIP ? '' : '/' + CFG.th) : Math.floor(ST.L[i]));
+      var f = CFG.likes ? Math.min(1, ST.L[i] / CFG.th) : 0; m.querySelector('.bar i').style.width = (f * 100) + '%'; m.classList.toggle('full', f > .85);
+      m.querySelector('.bar').style.display = CFG.likes ? '' : 'none';
+      m.querySelector('.f').textContent = '👥 ' + ST.cnt[i] + (STRIP ? '' : (ST.cnt[i] === 1 ? ' FAN' : ' FANS'));
+    }
+  }
+  var LT = '';
+  function top() {
+    var el = $('engTop'); if (!el) return; var D = typeof donors !== 'undefined' ? donors : null;
+    if (!CFG.top || !D) { el.classList.remove('on'); return; }
+    var a = Object.keys(D).map(function (u) { return [u, D[u]]; }).sort(function (x, y) { return y[1].pts - x[1].pts; }).slice(0, 3), key = JSON.stringify(a);
+    if (!a.length) { el.classList.remove('on'); LT = ''; return; } el.classList.add('on'); if (key === LT) return; LT = key;
+    var rows = el.querySelectorAll('div');
+    for (var k = 0; k < 3; k++) { var r = a[k]; rows[k].innerHTML = r ? '<i style="background:' + col(r[1].car | 0) + '"></i><s>' + (k + 1) + '. ' + esc(nk(r[0])) + '</s><u>' + Math.round(r[1].pts).toLocaleString('en-US') + '</u>' : ''; }
+  }
+
+  /* ---------- подсказки (EN + RU) ---------- */
+  function T(i, ru) { return '<em style="--c:' + col(i) + '">' + esc(ru ? ruName(i) : enName(i)) + '</em>'; }
+  var H = G.hints || {};
+  function HINTS() {
+    var th = CFG.th, n = N(), a = [H.gift || ['🎁 GIFT = POINTS', '🎁 ПОДАРОК = ОЧКИ']];
+    if (n === 2) a.push(['💬 TYPE 1 = ' + T(0) + ' · 2 = ' + T(1), '💬 ПИШИ 1 = ' + T(0, 1) + ' · 2 = ' + T(1, 1)]);
+    else a.push(['💬 TYPE 1–' + n + ' = ' + esc(G.teamWord ? G.teamWord[0] : 'YOUR TEAM'), '💬 ПИШИ 1–' + n + ' = ' + esc(G.teamWord ? G.teamWord[1] : 'ТВОЯ КОМАНДА')]);
+    a.push(['❤ TAP = TEAM POWER', '❤ ТАПАЙ = СИЛА КОМАНДЕ']);
+    if (CFG.likes) a.push(['❤ ' + th + ' LIKES = FREE ' + esc(G.freeWord || 'BALL'), '❤ ' + th + ' ЛАЙКОВ = ' + esc(G.freeShortRu || 'МЯЧ')]);
+    a.push(H.big || ['🏆 BIG GIFT = MORE POINTS', '🏆 ДОРОЖЕ ПОДАРОК = БОЛЬШЕ ОЧКОВ'],
+      ['⭐ FOLLOW = NAME ON SCREEN', '⭐ ПОДПИШИСЬ = НИК НА ЭКРАНЕ'], ['🔁 SHARE = TEAM BOOST', '🔁 РЕПОСТ = БУСТ КОМАНДЕ']);
+    return a;
+  }
+  function SPOKEN() {
+    var th = CFG.th, n = N(), a = [H.giftSay || ['Send a gift to score points.', 'Отправь подарок, и твоя команда получит очки.']];
+    if (n === 2) a.push(['Type one for ' + enSay(0) + ', or two for ' + enSay(1) + '.', 'Пиши один за ' + ruSay(0) + ', два за ' + ruSay(1) + '.']);
+    else a.push(['Type a number from one to ' + n + ' to pick your ' + (G.teamSay ? G.teamSay[0] : 'team') + '.', 'Напиши номер от одного до ' + n + ', чтобы выбрать ' + (G.teamSay ? G.teamSay[1] : 'команду') + '.']);
+    a.push(['Tap the screen to power up your team.', 'Тапай по экрану, это сила твоей команды.']);
+    if (CFG.likes) a.push([th + ' likes give your team a free ' + (G.freeSay ? G.freeSay[0] : 'ball') + '.', th + ' лайков дают команде ' + (G.freeSay ? G.freeSay[1] : 'бесплатный мяч') + '.']);
+    a.push(H.bigSay || ['Bigger gifts mean more points.', 'Чем дороже подарок, тем больше очков.'],
+      ['Follow the stream to see your name on screen.', 'Подпишись, и твой ник появится на экране.'],
+      ['Share the live to boost your team.', 'Сделай репост эфира, и твоя команда получит буст.']);
+    return a;
+  }
+  function fit(h) { h.querySelectorAll('p').forEach(function (p) { p.style.fontSize = ''; var f = parseFloat(getComputedStyle(p).fontSize), k = 0;
+    while (p.scrollWidth > p.clientWidth && k < 14) { f *= .94; p.style.fontSize = f + 'px'; k++; } if (k) p.style.fontSize = (f * .96) + 'px'; }); }
+  function hint() {
+    var h = $('engH'); if (!h) return; if (!CFG.hints) { h.style.display = 'none'; return; } h.style.display = '';
+    h.classList.add('off');
+    setTimeout(function () {
+      var a = HINTS(); ST.cur = ST.hintI % a.length; var x = a[ST.hintI++ % a.length], L = CFG.lang;
+      h.innerHTML = (L !== 'ru' ? '<p class="en">' + x[0] + '</p>' : '') + (L !== 'en' ? '<p class="ru">' + x[1] + '</p>' : '');
+      h.classList.toggle('one', L !== 'both'); fit(h);
+      h.classList.remove('off'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
+    }, 300);
+  }
+  var HT = null; function hintLoop() { clearTimeout(HT); hint(); HT = setTimeout(hintLoop, 5000); }
+
+  /* ---------- комментатор читает подсказки: то EN, то RU ---------- */
+  function act() { ST.idle = Date.now(); }
+  function ruOK() { if (!window.CMT || !CMT.ruChoice) return false; return CMT.ruChoice().indexOf('n:') === 0 || !!CMT.ruVoice(); }
+  function vst(t) { var e = $('engVst'); if (e) e.textContent = t; }
+  function speakHint(lang, force) {
+    if (!window.CMT) return false; var a = SPOKEN(), x = a[ST.cur % a.length];
+    if (lang === 'ru' && !ruOK()) { if (!force) lang = 'en'; else { vst('нет русского голоса'); return false; } }
+    var was = CMT.cfg.on; if (force) CMT.cfg.on = true; CMT.say(lang === 'ru' ? x[1] : x[0], 2, lang); CMT.cfg.on = was; return true;
+  }
+  /* «ничего не происходит» = комментатор молчит и нет подарков; лайки и комменты идут фоном и паузу не сбивают */
+  setInterval(function () {
+    var m = CFG.voice; if (m === 'off' || !window.CMT || !CMT.cfg.on || !CMT.busy || (typeof over !== 'undefined' && over)) { act(); return; }
+    if (CMT.busy()) { act(); return; }
+    if (Date.now() - ST.idle < CFG.vint * 1000) return;
+    var lang = m === 'mix' ? (ST.vlang = ST.vlang === 'en' ? 'ru' : 'en') : m; act();
+    if (CFG.hints) { clearTimeout(HT); hint(); HT = setTimeout(hintLoop, 5300); } /* показываем следующую подсказку и сразу её читаем */
+    setTimeout(function () { speakHint(lang); }, 320);
+  }, 250);
+
+  /* ---------- перехват подарков (активность) и событий эфира ---------- */
+  if (typeof gift === 'function') { var oldGift = gift; gift = function () { act(); return oldGift.apply(this, arguments); }; }
+  function who(d) { var u = d.user || {}; return u.nickname || u.uniqueId || d.nickname || d.uniqueId || 'Guest'; }
+  if (typeof ttMsg === 'function') {
+    var oldMsg = ttMsg;
+    ttMsg = function (raw) {
+      oldMsg(raw); var m; try { m = JSON.parse(raw); } catch (e) { return; }
+      var list = Array.isArray(m) ? m : (m && Array.isArray(m.messages) ? m.messages : [m]);
+      list.forEach(function (x) {
+        if (!x) return; var ev = String(x.event || x.type || x.eventName || '').toLowerCase(), d = x.data || x;
+        if (ev === 'like') like(who(d), d.likeCount || d.count || 1);
+        else if (ev === 'chat' || ev === 'comment') chat(who(d), d.comment || d.text || '');
+        else if (ev === 'follow') follow(who(d));
+        else if (ev === 'share') share(who(d));
+        else if (ev === 'social') { var t = String(d.displayType || d.label || '').toLowerCase(); if (t.indexOf('follow') > -1) follow(who(d)); else if (t.indexOf('share') > -1) share(who(d)); }
+      });
+    };
+  }
+
+  /* ---------- тест-кнопки 🧪 ---------- */
+  var NM = (typeof names !== 'undefined' && names.length) ? names : ['Anna', 'Max', 'Lena', 'Dan', 'Ira', 'Tim'], nn = 0;
+  function rn() { return NM[Math.floor(Math.random() * NM.length)] + (Math.random() < .5 ? '_' + Math.floor(Math.random() * 99) : ''); }
+  function newName() { nn++; return NM[nn % NM.length] + '_' + (10 + nn); }
+  var sb = $('setb'), fr = sb && sb.parentNode;
+  if (fr) {
+    var tb = document.createElement('button'); tb.id = 'engtb'; tb.title = 'Тест: лайки, комменты, подписки'; tb.textContent = '🧪';
+    fr.insertBefore(tb, sb);
+    var bar = document.createElement('div'); bar.id = 'engbar';
+    bar.innerHTML = '<button id="engL">❤ +10 лайков</button><button id="engC">💬 Коммент с номером</button><button id="engF">⭐ Подписка</button><button id="engS">🔁 Репост</button><button id="engA">▶ Авто-активность</button>';
+    fr.parentNode.insertBefore(bar, fr.nextSibling);
+    tb.onclick = function () { document.body.classList.toggle('engtest'); try { if (typeof resize === 'function') setTimeout(resize, 30); window.dispatchEvent(new Event('resize')); } catch (e) {} };
+    $('engL').onclick = function () { like(rn(), 10, Math.floor(Math.random() * N())); };
+    $('engC').onclick = function () { chat(newName(), String(1 + Math.floor(Math.random() * N()))); };
+    $('engF').onclick = function () { follow(newName()); }; $('engS').onclick = function () { share(newName()); };
+    var AT = 0;
+    $('engA').onclick = function () {
+      var b = this; if (ST.auto) { clearInterval(ST.auto); ST.auto = null; b.classList.remove('on'); b.textContent = '▶ Авто-активность'; return; }
+      b.classList.add('on'); b.textContent = '■ Авто-активность'; AT = 0;
+      ST.auto = setInterval(function () { AT++;
+        if (Math.random() < .75) like(rn(), 1 + Math.floor(Math.random() * 12));
+        if (AT % 8 === 0) chat(newName(), String(1 + Math.floor(Math.random() * N())));
+        if (AT % 45 === 0) follow(newName()); if (AT % 80 === 0) share(newName()); }, 350);
+    };
+  }
+
+  /* ---------- настройки ---------- */
+  var sec = document.createElement('div'); sec.id = 'engset';
+  sec.innerHTML = '<h3>🔥 Вовлечение зрителей</h3>' +
+    '<p class="hint">Лайки, комментарии, подписки и репосты зрителей видны на экране. Зритель пишет номер (1' + (N() === 2 ? ' или 2' : '–' + N()) + ') — вступает в команду. Лайки заполняют шкалу команды, полная шкала = ' + esc(G.freeRu || 'бесплатный мяч') + '. Лайки не дотягивают команду выше 90% цели — добить может только подарок. Кнопка 🧪 рядом с ⚙ открывает тест-кнопки.</p>' +
+    '<div class="row trow"><button id="engLk"></button><button id="engHn"></button>' + (STRIP ? '' : '<button id="engTp"></button>') + '<button id="engLg"></button></div>' +
+    '<label>Сколько лайков нужно на бонус (' + esc(G.freeRu || 'бесплатный мяч') + ')</label>' +
+    '<div class="row trow"><input type="range" id="engTh" min="50" max="1000" step="50" class="rng"><span class="tst" id="engThv"></span></div>' +
+    '<label>🎙 Комментатор читает подсказки вслух</label>' +
+    '<p class="hint">По очереди: то по-английски, то по-русски. Если 5 секунд ничего не происходит (комментатор молчит и нет подарков) — читает подсказку, которая на экране. Игровые комментарии не перебивает.</p>' +
+    '<div class="row trow"><button id="engVh"></button><button id="engVi"></button></div>' +
+    '<label>Русский голос</label>' +
+    '<p class="hint">Dmitry — живой нейроголос с сервера (самый естественный). Если сервер не ответит, говорит мужской голос iPhone (Yuri). Голос iPhone можно улучшить: «Настройки → Универсальный доступ → Устный контент → Голоса → Русский → Yuri (улучшенный)».</p>' +
+    '<div class="row trow"><select id="engRv"></select></div>' +
+    '<div class="row trow"><button id="engVen">🔊 Проверить EN</button><button id="engVru">🔊 Проверить RU</button><span class="tst" id="engVst"></span></div>';
+  var tov = $('tov'), anchor = null;
+  if (tov) tov.querySelectorAll('h3').forEach(function (h) { if (!anchor && h.textContent.indexOf('📡') > -1) anchor = h; });
+  if (anchor) anchor.parentNode.insertBefore(sec, anchor); else if (tov) (tov.querySelector('.box') || tov).appendChild(sec);
+  function setUI() {
+    $('engLk').textContent = '❤ Бонус за лайки: ' + (CFG.likes ? 'вкл' : 'выкл');
+    $('engHn').textContent = '💬 Подсказки на экране: ' + (CFG.hints ? 'вкл' : 'выкл');
+    if ($('engTp')) $('engTp').textContent = '🏆 Топ-фанаты: ' + (CFG.top ? 'вкл' : 'выкл');
+    $('engLg').textContent = '🌐 Язык подсказок: ' + ({ both: 'EN + RU', en: 'только EN', ru: 'только RU' })[CFG.lang];
+    $('engVh').textContent = '🗣 Подсказки голосом: ' + ({ mix: 'EN + RU по очереди', en: 'только EN', ru: 'только RU', off: 'выкл' })[CFG.voice];
+    $('engVi').textContent = '⏱ Пауза перед подсказкой: ' + CFG.vint + ' с';
+    $('engTh').value = CFG.th; $('engThv').textContent = CFG.th + ' ❤';
+  }
+  $('engLk').onclick = function () { CFG.likes = !CFG.likes; save(); setUI(); ui(); };
+  $('engHn').onclick = function () { CFG.hints = !CFG.hints; save(); setUI(); hint(); };
+  if ($('engTp')) $('engTp').onclick = function () { CFG.top = !CFG.top; save(); setUI(); LT = ''; top(); };
+  $('engLg').onclick = function () { CFG.lang = { both: 'en', en: 'ru', ru: 'both' }[CFG.lang] || 'both'; save(); setUI(); hint(); };
+  $('engVh').onclick = function () { CFG.voice = { mix: 'en', en: 'ru', ru: 'off', off: 'mix' }[CFG.voice] || 'mix'; save(); setUI(); };
+  $('engVi').onclick = function () { CFG.vint = { 5: 10, 10: 15, 15: 20, 20: 5 }[CFG.vint] || 5; save(); setUI(); };
+  $('engTh').oninput = function () { CFG.th = +this.value; save(); setUI(); ui(); };
+  function ruSel() {
+    var sel = $('engRv'); if (!sel || !window.CMT || !CMT.ruList) return; var cur = CMT.ruChoice(), h = '';
+    (CMT.ruNeural || []).forEach(function (v) { h += '<option value="' + v[0] + '"' + (cur === v[0] ? ' selected' : '') + '>' + esc(v[1]) + '</option>'; });
+    CMT.ruList().forEach(function (v) { h += '<option value="' + esc(v.voiceURI) + '"' + (cur === v.voiceURI ? ' selected' : '') + '>' + esc(v.name) + ' — iPhone' + (CMT.ruMale(v) ? ', мужской' : '') + '</option>'; });
+    sel.innerHTML = h;
+  }
+  $('engRv').onchange = function () { CMT.cfg.ruVoice = this.value; if (CMT.save) CMT.save(); speakHint('ru', true); };
+  $('engVen').onclick = function () { vst(''); speakHint('en', true); };
+  $('engVru').onclick = function () { vst(''); ruSel(); speakHint('ru', true); };
+  if (window.speechSynthesis) { setTimeout(ruSel, 300); setTimeout(ruSel, 1500); try { speechSynthesis.addEventListener('voiceschanged', ruSel); } catch (e) {} } else setTimeout(ruSel, 300);
+  setUI();
+
+  /* ---------- старт ---------- */
+  setInterval(function () {
+    rebuild();
+    var D = typeof donors !== 'undefined' ? donors : null; /* новый матч / новая гонка → шкалы лайков с нуля */
+    if (D !== ST.gen) { ST.gen = D; for (var i = 0; i < ST.L.length; i++) ST.L[i] = 0; ui(); }
+    top();
+  }, 500);
+  hintLoop(); ui();
+})();

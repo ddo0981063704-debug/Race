@@ -1482,5 +1482,17 @@ build();start();ttInit();for(var ii=0;ii<NC;ii++){icUI(ii);carCss(ii)}requestAni
  document.addEventListener('visibilitychange',function(){n=0;t0=performance.now();bad=0});
 })();
 </script>
+<script>
+/* вовлечение зрителей: лайки, комменты, подписки, репосты, подсказки EN+RU (общий модуль engage.js) */
+window.ENGAGE_GAME={id:'racegta',mode:'strip',style:'gta',
+ host:function(){return document.getElementById('stand')},toastHost:function(){return document.getElementById('track')},
+ n:function(){return CARS.length},color:function(i){return CARS[i].c},en:function(i){return CARS[i].en},label:function(i){return LABELS[i]},
+ free:function(u,i){gift(u,i,GIFTS[i][0].p,'❤️ Likes')},canFree:function(i,cap){return !!pts&&pts[i]+GIFTS[i][0].p<=GOAL*cap},
+ freeWord:'BOOST',freeShortRu:'УСКОРЕНИЕ',freeRu:'бесплатное ускорение',freeSay:['boost','бесплатное ускорение'],
+ teamWord:['YOUR CAR','ТВОЯ МАШИНА'],teamSay:['car','машину'],
+ hints:{gift:['🎁 GIFT = SPEED UP YOUR CAR','🎁 ПОДАРОК = РАЗГОН МАШИНЫ'],giftSay:['Send a gift to speed up your car.','Отправь подарок, и твоя машина ускорится.'],
+  big:['🏆 BIG GIFT = FASTER CAR','🏆 ДОРОЖЕ ПОДАРОК = БЫСТРЕЕ МАШИНА'],bigSay:['Bigger gifts make your car go faster.','Чем дороже подарок, тем быстрее едет машина.']}};
+</script>
+<script src="/engage.js"></script>
 </body>
 </html>

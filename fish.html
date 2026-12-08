@@ -1749,5 +1749,15 @@ build();start();ttInit();requestAnimationFrame(loop);
  document.addEventListener('visibilitychange',function(){n=0;t0=performance.now();bad=0});
 })();
 </script>
+<script>
+/* вовлечение зрителей: лайки, комменты, подписки, репосты, подсказки EN+RU (общий модуль engage.js) */
+window.ENGAGE_GAME={id:'fish',mode:'field',style:'gta',
+ host:function(){return document.getElementById('ovl')},
+ n:function(){return 2},color:function(i){return CARS[i].c},en:function(i){return CARS[i].en},label:function(i){return LABELS[i]},
+ free:function(u,i){gift(u,i,0,1)},canFree:function(i,cap){return !!pts&&pts[i]+PTS[0]<=GOAL*cap},
+ freeWord:'FISH',freeShortRu:'РЫБА',freeRu:'бесплатную рыбу',freeSay:['fish','бесплатную рыбу'],
+ hints:{gift:["🎁 GIFT = CATCH A FISH", "🎁 ПОДАРОК = УЛОВ"],giftSay:["Send a gift, and your fisher catches a fish.", "Отправь подарок, и твой рыбак вытянет рыбу."],big:["🏆 BIG GIFT = BIGGER FISH", "🏆 ДОРОЖЕ ПОДАРОК = БОЛЬШЕ РЫБА"],bigSay:["Bigger gifts catch bigger fish and more points.", "Чем дороже подарок, тем больше рыба и больше очков."]}};
+</script>
+<script src="/engage.js"></script>
 </body>
 </html>
