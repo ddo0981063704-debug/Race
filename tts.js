@@ -103,6 +103,47 @@ function plan(text, x, baseR, baseP) {
   });
 }
 
+/* ---------- OpenAI (платный голос по ключу) ----------
+   Если на сервере задана переменная окружения OPENAI_API_KEY — говорим голосом OpenAI (живой, мужской),
+   и по-английски, и по-русски. Ключ хранится только в настройках Render, не в коде.
+   Готовые фразы держим в памяти — повторы (например, подсказки) не тратят деньги второй раз.
+   Защита от перерасхода: не больше OA_DAY_CHARS символов в сутки (по умолчанию 150 000 ≈ 2–3 $). */
+const OA_KEY = process.env.OPENAI_API_KEY || '';
+const OA_VOICE = process.env.OPENAI_VOICE || 'onyx';
+const OA_MODEL = process.env.OPENAI_TTS_MODEL || 'gpt-4o-mini-tts';
+const OA_DAY = +process.env.OA_DAY_CHARS || 150000;
+const OA_CACHE = new Map(), OA_BUSY = new Map();
+let oaDay = '', oaUsed = 0, oaPause = 0, oaErr = '';
+const OA_INS = {
+  en: 'Calm, neutral sports analyst on a live stream. Clear, natural American English. Not excited, no shouting.',
+  ru: 'Говори как носитель русского языка, чисто, без иностранного акцента. Спокойный, нейтральный спортивный аналитик в прямом эфире, без крика.',
+};
+function oaSynth(text, lang) {
+  const key = lang + '|' + text;
+  const hit = OA_CACHE.get(key); if (hit) { OA_CACHE.delete(key); OA_CACHE.set(key, hit); return Promise.resolve(hit); }
+  let p = OA_BUSY.get(key); if (p) return p;
+  const today = new Date().toISOString().slice(0, 10); if (today !== oaDay) { oaDay = today; oaUsed = 0; }
+  if (oaUsed + text.length > OA_DAY) return Promise.reject(new Error('daily limit'));
+  if (Date.now() < oaPause) return Promise.reject(new Error('paused: ' + oaErr));
+  oaUsed += text.length;
+  const body = { model: OA_MODEL, voice: OA_VOICE, input: text, response_format: 'mp3' };
+  if (/gpt-4o/.test(OA_MODEL)) body.instructions = OA_INS[lang] || OA_INS.en;
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 12000);
+  p = fetch('https://api.openai.com/v1/audio/speech', { method: 'POST', signal: ctl.signal,
+    headers: { 'Authorization': 'Bearer ' + OA_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    .then(async (r) => {
+      if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error('openai ' + r.status + ' ' + t.slice(0, 160)); e.status = r.status; throw e; }
+      return Buffer.from(await r.arrayBuffer());
+    })
+    .then((buf) => { oaErr = ''; OA_CACHE.set(key, buf); if (OA_CACHE.size > 800) OA_CACHE.delete(OA_CACHE.keys().next().value); return buf; },
+      (e) => { oaErr = String(e && e.message || e); console.error('Голос OpenAI: ошибка', oaErr);
+        if (e && (e.status === 401 || e.status === 403 || e.status === 429)) oaPause = Date.now() + 10 * 60000; /* ключ/баланс — пауза 10 мин, игра говорит голосом iPhone */
+        throw e; })
+    .finally(() => { clearTimeout(to); OA_BUSY.delete(key); });
+  OA_BUSY.set(key, p);
+  return p;
+}
+
 function handle(url, res) {
   const text = String(url.searchParams.get('t') || '').replace(/[^A-Za-zА-Яа-яЁё0-9 ,.!?'\-]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 220);
   const voice = VOICES.includes(url.searchParams.get('v')) ? url.searchParams.get('v') : VOICES[0];
@@ -110,8 +151,12 @@ function handle(url, res) {
   const pitch = Math.max(-20, Math.min(30, Math.round(+url.searchParams.get('p') || 0)));
   const x = Math.max(0, Math.min(3, Math.round(+url.searchParams.get('x') || 0)));
   if (!text) { res.writeHead(400); return res.end('no text'); }
-  if (Date.now() < pauseUntil || !WS) { res.writeHead(503, { 'Cache-Control': 'no-store' }); return res.end('tts paused'); }
   const send = (buf) => { res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=86400', 'Access-Control-Allow-Origin': '*' }); res.end(buf); };
+  if (OA_KEY) {
+    const lang = /^ru-/.test(voice) || /[А-Яа-яЁё]/.test(text) ? 'ru' : 'en';
+    return oaSynth(text, lang).then(send, () => { res.writeHead(503, { 'Cache-Control': 'no-store' }); res.end('tts failed'); });
+  }
+  if (Date.now() < pauseUntil || !WS) { res.writeHead(503, { 'Cache-Control': 'no-store' }); return res.end('tts paused'); }
   Promise.all(plan(text, x, rate, pitch).map((q) => seg(q.t, voice, q.r, q.p, q.v)))
     .then((bufs) => send(Buffer.concat(bufs)), () => { res.writeHead(502, { 'Cache-Control': 'no-store' }); res.end('tts failed'); });
 }
@@ -120,10 +165,17 @@ function handle(url, res) {
 let lastErr = '';
 function check(res) {
   const t0 = Date.now(), one = (v, t) => synth(t, v, 0, 0, 0, 0).then((b) => ({ voice: v, ok: true, bytes: b.length }), (e) => ({ voice: v, ok: false, err: String(e && e.message || e) }));
+  if (OA_KEY) {
+    const two = (l, t) => oaSynth(t, l).then((b) => ({ lang: l, ok: true, bytes: b.length }), (e) => ({ lang: l, ok: false, err: String(e && e.message || e) }));
+    return Promise.all([two('en', 'Test.'), two('ru', 'Проверка.')]).then((r) => {
+      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(JSON.stringify({ provider: 'openai', model: OA_MODEL, voice: OA_VOICE, usedToday: oaUsed, dayLimit: OA_DAY, ms: Date.now() - t0, results: r }));
+    });
+  }
   Promise.all([one('en-US-AndrewMultilingualNeural', 'Test.'), one('ru-RU-DmitryNeural', 'Проверка.')]).then((r) => {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify({ ws: !!WS, paused: Math.max(0, Math.round((pauseUntil - Date.now()) / 1000)), fails, ms: Date.now() - t0, results: r }));
+    res.end(JSON.stringify({ provider: 'edge', ws: !!WS, paused: Math.max(0, Math.round((pauseUntil - Date.now()) / 1000)), fails, ms: Date.now() - t0, results: r }));
   });
 }
 
-module.exports = { handle, check, VOICES, available: () => !!WS, _plan: plan };
+module.exports = { handle, check, VOICES, available: () => !!WS || !!OA_KEY, _plan: plan };
