@@ -78,7 +78,7 @@
     /* тест-кнопки и настройки */
     '#engbar{display:none;flex-wrap:wrap;gap:6px;margin-top:8px}body.engtest #engbar{display:flex}' +
     '#engbar button{flex:1 1 auto;margin:0;min-height:40px;font-size:13px;padding:6px 8px}#engbar button.on{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26;background:#1f8b5c}' +
-    '#engtb{flex:none;margin:0;min-width:48px;padding:0 6px;font-size:20px}body.engtest #engtb{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26;background:#1f8b5c}' +
+    '#engtb,#engvb{flex:none;margin:0;min-width:48px;padding:0 6px;font-size:20px}#engvb{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26}#engvb.off{--b:#9c1f33;--l:#e2546a;--d:#4f0c18;opacity:.85}body.engtest #engtb{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26;background:#1f8b5c}' +
     '#engset select{flex:1;min-height:38px;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px}' +
     '#engset .rng{flex:1 1 auto}';
   var stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
@@ -258,6 +258,15 @@
   function rn() { return NM[Math.floor(Math.random() * NM.length)] + (Math.random() < .5 ? '_' + Math.floor(Math.random() * 99) : ''); }
   function newName() { nn++; return NM[nn % NM.length] + '_' + (10 + nn); }
   var sb = $('setb'), fr = sb && sb.parentNode;
+  /* 🎙 одна кнопка на главном экране: выключает ВСЕ голоса (комментатор + подсказки) — для тестов без расходов */
+  if (fr) {
+    var vb = document.createElement('button'); vb.id = 'engvb'; vb.title = 'Все голоса вкл/выкл';
+    fr.insertBefore(vb, sb);
+    var vbUI = function () { var on = !!(window.CMT && CMT.cfg.on); vb.textContent = on ? '🎙' : '🔇'; vb.classList.toggle('off', !on); };
+    vb.onclick = function () { if (!window.CMT) return; if (CMT.setOn) CMT.setOn(!CMT.cfg.on); else CMT.cfg.on = !CMT.cfg.on; vbUI(); toastV(); };
+    var toastV = function () { var on = CMT.cfg.on; var f = $('feed'); if (f && typeof feed === 'function') feed(on ? '🎙 Голоса включены' : '🔇 Все голоса выключены'); };
+    if (window.CMT && CMT.onToggle) CMT.onToggle(vbUI); setInterval(vbUI, 1000); vbUI();
+  }
   if (fr) {
     var tb = document.createElement('button'); tb.id = 'engtb'; tb.title = 'Тест: лайки, комменты, подписки'; tb.textContent = '🧪';
     fr.insertBefore(tb, sb);
@@ -286,13 +295,19 @@
     '<div class="row trow"><button id="engLk"></button><button id="engHn"></button>' + (STRIP ? '' : '<button id="engTp"></button>') + '<button id="engLg"></button></div>' +
     '<label>Сколько лайков нужно на бонус (' + esc(G.freeRu || 'бесплатный мяч') + ')</label>' +
     '<div class="row trow"><input type="range" id="engTh" min="50" max="1000" step="50" class="rng"><span class="tst" id="engThv"></span></div>' +
-    '<label>🎙 Комментатор читает подсказки вслух</label>' +
-    '<p class="hint">По очереди: то по-английски, то по-русски. Если 5 секунд ничего не происходит (комментатор молчит и нет подарков) — читает подсказку, которая на экране. Игровые комментарии не перебивает.</p>' +
+    '<p class="hint">Голоса и музыка настраиваются в разделе «🎙 Голоса и музыка».</p>';
+  /* всё про голоса — в одном месте: сразу под настройками комментатора */
+  var hub = document.createElement('div'); hub.id = 'sndhub';
+  hub.innerHTML = '<h4 style="margin:14px 0 4px">💬 Голосовые подсказки</h4>' +
+    '<p class="hint">Комментатор читает подсказки «как играть» по очереди: то по-английски, то по-русски — если 5 секунд ничего не происходит (комментатор молчит и нет подарков). Игровые комментарии не перебивает.</p>' +
     '<div class="row trow"><button id="engVh"></button><button id="engVi"></button></div>' +
     '<label>Русский голос</label>' +
-    '<p class="hint">Dmitry — живой нейроголос с сервера (самый естественный). Если сервер не ответит, говорит мужской голос iPhone (Yuri). Голос iPhone можно улучшить: «Настройки → Универсальный доступ → Устный контент → Голоса → Русский → Yuri (улучшенный)».</p>' +
+    '<p class="hint">Платный живой голос (OpenAI) работает, если он подключён на сервере. Если сервер не ответит, говорит голос iPhone (мужской — Yuri).</p>' +
     '<div class="row trow"><select id="engRv"></select></div>' +
     '<div class="row trow"><button id="engVen">🔊 Проверить EN</button><button id="engVru">🔊 Проверить RU</button><span class="tst" id="engVst"></span></div>';
+  var cmt = $('cmtset');
+  if (cmt) { cmt.parentNode.insertBefore(hub, cmt.nextSibling); var hh = cmt.previousElementSibling; if (hh && hh.tagName === 'H3') hh.textContent = '🎙 Голоса и музыка'; }
+  else sec.appendChild(hub);
   var tov = $('tov'), anchor = null;
   if (tov) tov.querySelectorAll('h3').forEach(function (h) { if (!anchor && h.textContent.indexOf('📡') > -1) anchor = h; });
   if (anchor) anchor.parentNode.insertBefore(sec, anchor); else if (tov) (tov.querySelector('.box') || tov).appendChild(sec);

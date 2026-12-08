@@ -155,7 +155,7 @@ function load(file, cb) {
     if (c && c.mtime === st.mtimeMs) return cb(null, c);
     fs.readFile(file, (err2, raw) => {
       if (err2) return cb(err2);
-      const gz = /\.png$/.test(file) ? null : zlib.gzipSync(raw, { level: 9 });
+      const gz = /\.(png|mp3)$/.test(file) ? null : zlib.gzipSync(raw, { level: 9 });
       const e = { raw, gz, mtime: st.mtimeMs, etag: '"' + crypto.createHash('sha1').update(raw).digest('base64').slice(0, 16) + '"' };
       FILES.set(file, e); cb(null, e);
     });
@@ -171,7 +171,7 @@ function serve(req, res, file, type, cache) {
   });
 }
 // прогреваем кэш сразу при запуске, чтобы первое открытие игры было быстрым
-[MENU, GAME, BALL, GTA, WALL, RACEGTA, FISH, path.join(__dirname, 'commentator.js'), path.join(__dirname, 'engage.js')].forEach((f) => load(f, () => {}));
+[MENU, GAME, BALL, GTA, WALL, RACEGTA, FISH, path.join(__dirname, 'commentator.js'), path.join(__dirname, 'engage.js'), path.join(__dirname, 'music.js')].forEach((f) => load(f, () => {}));
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -200,6 +200,9 @@ const server = http.createServer((req, res) => {
     '/ball.webmanifest': 'application/manifest+json', '/ball-180.png': 'image/png', '/ball-192.png': 'image/png', '/ball-512.png': 'image/png' };
   if (STATIC[url.pathname]) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), STATIC[url.pathname], 'public, max-age=86400');
   if (url.pathname === '/commentator.js') return serve(req, res, path.join(__dirname, 'commentator.js'), 'application/javascript; charset=utf-8');
+  if (url.pathname === '/music.js') return serve(req, res, path.join(__dirname, 'music.js'), 'application/javascript; charset=utf-8');
+  // музыка без авторских прав (CC0): /music/имя.mp3 — кэшируется телефоном на неделю
+  if (/^\/music\/[a-z0-9-]+\.mp3$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'audio/mpeg', 'public, max-age=604800');
   if (url.pathname === '/engage.js') return serve(req, res, path.join(__dirname, 'engage.js'), 'application/javascript; charset=utf-8');
   const page = PAGES[url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/'];
   if (page) return serve(req, res, page, 'text/html; charset=utf-8');

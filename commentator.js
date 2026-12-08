@@ -354,22 +354,23 @@
       '<select id="cmtFreq" style="' + st + ';width:100%"><option value="1">Редко — только важное</option><option value="2">Обычно</option><option value="3">Часто — почти каждый подарок</option></select>' +
       '<label style="display:block;margin:8px 0 3px">Голос</label>' +
       '<select id="cmtVoice" style="' + st + ';width:100%"></select>' +
-      '<label style="display:block;margin:8px 0 3px">Громкость: <b id="cmtVolV"></b></label>' +
+      '<label style="display:block;margin:8px 0 3px">Громкость голосов: <b id="cmtVolV"></b></label>' +
       '<input type="range" id="cmtVol" min="0" max="100" step="5" style="width:100%;accent-color:#ffd23f">' +
       '<label style="display:block;margin:8px 0 3px">Скорость речи: <b id="cmtRateV"></b></label>' +
       '<input type="range" id="cmtRate" min="70" max="150" step="5" style="width:100%;accent-color:#ffd23f">' +
-      '<p class="hint" style="margin:6px 0 0">Комментатор говорит по-английски, пока идёт игра. Музыка на это время становится тише. ' +
+      '<p class="hint" style="margin:6px 0 0">Эта кнопка включает и выключает ВСЕ голоса сразу: комментатора и голосовые подсказки (то же делает кнопка 🎙 на главном экране). Выключенные голоса не тратят деньги на платный голос. Пока голос говорит, музыка становится тише. ' +
       (S ? 'На iPhone голос включается после первого касания экрана.' : '⚠ Этот браузер не умеет озвучивать текст.') + '</p>';
     var on = el.querySelector('#cmtOn'), fq = el.querySelector('#cmtFreq'), vol = el.querySelector('#cmtVol'), rt = el.querySelector('#cmtRate');
     UI.sel = el.querySelector('#cmtVoice'); UI.st = el.querySelector('#cmtSt');
     function ui() {
-      on.textContent = CFG.on ? '🎙 Комментатор: ВКЛ' : '🔇 Комментатор: ВЫКЛ';
+      on.textContent = CFG.on ? '🎙 Все голоса: ВКЛ' : '🔇 Все голоса: ВЫКЛ';
       on.style.opacity = CFG.on ? '1' : '.6';
       fq.value = String(CFG.freq); vol.value = Math.round(CFG.vol * 100); rt.value = Math.round(CFG.rate * 100);
       el.querySelector('#cmtVolV').textContent = Math.round(CFG.vol * 100) + '%';
       el.querySelector('#cmtRateV').textContent = 'x' + (+CFG.rate).toFixed(2);
     }
-    on.onclick = function () { CFG.on = !CFG.on; if (!CFG.on) { Q = []; stop(); } save(); ui(); };
+    UI.ui = ui;
+    on.onclick = function () { setOn(!CFG.on); };
     fq.onchange = function () { CFG.freq = +fq.value || 2; save(); };
     UI.sel.onchange = function () { CFG.voice = UI.sel.value; save(); test(); };
     vol.oninput = function () { CFG.vol = vol.value / 100; save(); ui(); };
@@ -377,10 +378,13 @@
     el.querySelector('#cmtTest').onclick = function () { unlock(); test(); };
     fillVoices(); ui(); diag();
   }
+  /* одна кнопка для всех голосов: выключает комментатора и голосовые подсказки (запросы на платный голос не идут) */
+  var LST = [];
+  function setOn(v) { CFG.on = !!v; if (!CFG.on) { Q = []; stop(); } save(); if (UI.ui) UI.ui(); LST.forEach(function (f) { try { f(CFG.on); } catch (e) {} }); }
   function test() { var was = CFG.on; CFG.on = true; Q = []; stop(); say('Hello everyone. Welcome to the live battle. Send gifts to support your side.', 3); CFG.on = was; }
 
   window.CMT = { ev: ev, scores: scores, reset: reset, say: say, mount: mount, team: teamName, cfg: CFG, save: save,
-    ruVoice: ruVoice, ruList: ruList, ruMale: ruMale, ruNeural: RU_NEURAL, ruChoice: ruChoice, busy: function () { return !!cur || Q.length > 0; } };
+    ruVoice: ruVoice, ruList: ruList, ruMale: ruMale, ruNeural: RU_NEURAL, ruChoice: ruChoice, setOn: setOn, onToggle: function (f) { LST.push(f); }, busy: function () { return !!cur || Q.length > 0; } };
   document.addEventListener('DOMContentLoaded', function () { mount(document.getElementById('cmtset')); });
   if (document.readyState !== 'loading') mount(document.getElementById('cmtset'));
 })();
