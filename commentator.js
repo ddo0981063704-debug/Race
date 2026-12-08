@@ -154,9 +154,14 @@
     clearTimeout(wd);
     nBuf(nURL(it, vc)).then(function (buf) {
       if (my !== tok) return;
-      var c = NEU.ctx; if (c.state !== 'running') { try { c.resume(); } catch (e) {} }
-      if (c.state !== 'running') throw new Error('звук не включён — коснитесь экрана');
-      var src = c.createBufferSource(), g = c.createGain(); g.gain.value = Math.max(0, Math.min(1, +CFG.vol));
+      var c = NEU.ctx;
+      /* iPhone: звук мог «уснуть» (переключение приложений, звонок) — ждём пробуждения до 1,5 с, а не сдаёмся сразу */
+      if (c.state === 'running') return buf;
+      return new Promise(function (res, rej) { var t = setTimeout(function () { rej(new Error('звук не включён (' + c.state + ') — коснитесь экрана')); }, 1500);
+        try { var p = c.resume(); if (p && p.then) p.then(function () { if (c.state === 'running') { clearTimeout(t); res(buf); } }); } catch (e) {} });
+    }).then(function (buf) {
+      if (!buf || my !== tok) return;
+      var c = NEU.ctx, src = c.createBufferSource(), g = c.createGain(); g.gain.value = Math.max(0, Math.min(1, +CFG.vol));
       src.buffer = buf; src.connect(g); g.connect(c.destination); src.onended = done; NEU.src = src; src.start(0);
       NEU.fail = 0; DIAG.ok++; DIAG.err = ''; diag();
       wd = setTimeout(done, buf.duration * 1000 + 1500);
@@ -244,6 +249,8 @@
   /* iPhone: речь разрешается только после первого касания экрана */
   var unlocked = false;
   function unlock() {
+    /* iPhone: чтобы голос звучал и в беззвучном режиме (как музыка игры) */
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
     if (NEU.ctx ? (NEU.ctx.state !== 'running' && NEU.ctx.state !== 'interrupted' && Date.now() - NEU.tryAt > 4000) : isNeural()) { NEU.tryAt = Date.now(); nUnlock(); }
     if (unlocked || !S || !U) return; unlocked = true;
     try { if (S.paused) S.resume(); var u = new U(' '); u.volume = 0; u.lang = 'en-US'; keep = keep || u; S.speak(u); } catch (e) {}
