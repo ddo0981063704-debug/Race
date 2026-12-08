@@ -162,8 +162,10 @@
       wd = setTimeout(done, buf.duration * 1000 + 1500);
     }).catch(function (e) {
       if (my !== tok) return;
-      DIAG.err = 'живой голос: ' + ((e && e.message) || 'нет ответа'); diag();
-      if (++NEU.fail >= 3) { NEU.off = Date.now() + 3 * 60000; NEU.fail = 0; }
+      DIAG.err = 'живой голос недоступен (' + ((e && e.message) || 'нет ответа') + ') — говорит голос iPhone'; diag();
+      /* сервер ответил ошибкой (сервис голосов отказал) — сразу переходим на голос iPhone на 10 минут, без задержек на каждой фразе */
+      if (/http (4|5)\d\d/.test(String(e && e.message))) { NEU.off = Date.now() + 10 * 60000; NEU.fail = 0; }
+      else if (++NEU.fail >= 2) { NEU.off = Date.now() + 3 * 60000; NEU.fail = 0; }
       speakBrowser(it, my, 1); /* запасной вариант — голос iPhone */
     });
   }
