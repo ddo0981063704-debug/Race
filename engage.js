@@ -61,6 +61,10 @@
     '#eng .hint em{font-style:normal;color:var(--c)}#eng .hint .rot{transition:opacity .3s}#eng .hint.off .rot{opacity:0}' +
     '#eng .hint .jn{margin-top:calc(.7*var(--u));padding-top:calc(.6*var(--u));border-top:1px solid rgba(255,197,107,.45);font-family:' + F_RU + ';font-weight:800;color:#fff}' +
     '#eng .hint .jn p{font-size:calc(2.9*var(--u))}#eng .hint .jn p.jk{font-family:' + F_EN + ';font-size:calc(3.6*var(--ek)*var(--u));margin-top:calc(.3*var(--u))}#eng .hint .jn i{font-style:normal;color:#ffc56b}' +
+    '#eng .hint{z-index:3}#eng.edit .hint{pointer-events:auto;touch-action:none;cursor:move;outline:2px dashed #3cff9a;outline-offset:3px;-webkit-user-select:none;user-select:none}' +
+    '#eng .hint .rz,#eng .hint .dn{display:none}#eng.edit .hint .rz,#eng.edit .hint .dn{display:flex;align-items:center;justify-content:center;position:absolute;font-family:system-ui,sans-serif;font-weight:800;color:#06220f;background:#3cff9a;box-shadow:0 0 8px rgba(0,0,0,.6)}' +
+    '#eng.edit .hint .rz{right:2px;bottom:2px;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:nwse-resize}' +
+    '#eng.edit .hint .dn{left:2px;top:2px;height:26px;padding:0 12px;border-radius:14px;font-size:13px;white-space:nowrap;cursor:pointer}' +
     '#eng.strip .hint{top:1.5cqh;padding:calc(.6*var(--u)) calc(1.2*var(--u))}#eng.strip .ems{bottom:2.5cqh}#eng.strip .hint .jn{margin-top:calc(.4*var(--u));padding-top:calc(.4*var(--u))}#eng.strip .hint .jn p{font-size:calc(2.4*var(--u))}' +
     '#eng .hint .jn em{font-family:' + F_EN + ';font-size:calc(3*var(--ek)*var(--u))}#eng.strip .hint .jn{font-size:calc(2.4*var(--u));margin-top:calc(.4*var(--u));padding-top:calc(.4*var(--u))}#eng.strip .hint .jn em{font-size:calc(2.5*var(--ek)*var(--u))}#eng .hint .jn i{font-style:normal;color:#ffc56b}' +
     '#eng .hint.pop{animation:engPop .45s ease-out}@keyframes engPop{0%{transform:translateX(-50%) scale(.9)}60%{transform:translateX(-50%) scale(1.05)}100%{transform:translateX(-50%) scale(1)}}' +
@@ -227,7 +231,7 @@
   var JK = '';
   function joinUpd() { /* ник поменяли в настройках — обновляем строку без ожидания */
     var h = $('engH'); if (!h || !CFG.hints) return; var r = joinRow(); if (r === JK) return; JK = r;
-    var j = h.querySelector('.jn'); if (j) { j.outerHTML = r; fit(h); }
+    var j = h.querySelector('.jn'); if (j) { j.outerHTML = r; fit(h); keepIn(h); }
   }
   setInterval(joinUpd, 1000);
   function fit(h) { h.querySelectorAll('p').forEach(function (p) { p.style.fontSize = ''; var f = parseFloat(getComputedStyle(p).fontSize), k = 0;
@@ -238,10 +242,68 @@
     setTimeout(function () {
       ST.jl = !ST.jl; var a = HINTS(); ST.cur = ST.hintI % a.length; var x = a[ST.hintI++ % a.length], L = CFG.lang;
       h.innerHTML = '<div class="rot">' + (L !== 'ru' ? '<p class="en">' + x[0] + '</p>' : '') + (L !== 'en' ? '<p class="ru">' + x[1] + '</p>' : '') + '</div>' + joinRow();
-      h.classList.toggle('one', L !== 'both'); fit(h);
+      h.classList.toggle('one', L !== 'both'); deco(h); if (CFG.hp) applyHP(); else fit(h);
       h.classList.remove('off'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
     }, 300);
   }
+  /* ---------- окно подсказок: двигать и менять размер ----------
+     Настройки → «✋ Двигать подсказки»: окно обводится пунктиром; тянуть пальцем — двигать,
+     зелёный кружок ⤡ в углу или щипок двумя пальцами — размер; «✔ Готово» — закрепить. Место хранится в этой игре. */
+  var EDIT = false, BASEU = STRIP ? 'min(1.25cqw,3.6cqh)' : 'min(1cqw,1.5cqh)', BASEW = STRIP ? '94cqw' : 'var(--hw,56cqw)';
+  function deco(h) { if (!EDIT) return; h.insertAdjacentHTML('beforeend', '<b class="dn">✔ Готово</b><b class="rz">⤡</b>'); }
+  function applyHP() {
+    var h = $('engH'); if (!h) return; var k = +CFG.hs || 1, p = CFG.hp;
+    h.style.setProperty('--u', 'calc(' + BASEU + ' * ' + k + ')');
+    h.style.width = k === 1 ? '' : 'min(98cqw, calc(' + BASEW + ' * ' + k + '))';
+    if (p) { h.style.left = p.x + '%'; h.style.top = p.y + '%'; h.style.bottom = 'auto'; } else { h.style.left = h.style.top = h.style.bottom = ''; }
+    fit(h); keepIn(h);
+  }
+  /* подсказки бывают разной высоты — не даём окну вылезти за край своей зоны (сохранённое место не меняется) */
+  function keepIn(h) {
+    if (!CFG.hp || !h || !h.offsetHeight) return; var er = E.getBoundingClientRect(), r = h.getBoundingClientRect(), k = +CFG.hs || 1;
+    if (r.height > er.height * .98) { h.style.setProperty('--u', 'calc(' + BASEU + ' * ' + (k * er.height * .96 / r.height).toFixed(3) + ')'); fit(h); r = h.getBoundingClientRect(); }
+    var top = Math.min(CFG.hp.y, Math.max(0, (er.height - r.height) / er.height * 100)); h.style.top = top + '%';
+  }
+  function setEdit(on) {
+    EDIT = !!on; E.classList.toggle('edit', EDIT); var h = $('engH'); if (!h) return;
+    h.querySelectorAll('.dn,.rz').forEach(function (x) { x.remove(); }); deco(h);
+    if (EDIT) { clearTimeout(HT); } else { save(); hintLoop(); } /* пока двигаем — подсказки не листаются */
+    var b = $('engMv2'); if (b) b.classList.toggle('on', EDIT);
+  }
+  (function () {
+    var h = $('engH'); if (!h) return; var P = {}, md = null, st = null;
+    function cnt() { return Object.keys(P).length; }
+    function two() { var a = Object.keys(P).map(function (k) { return P[k]; }); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; }
+    function begin(e) {
+      var r = h.getBoundingClientRect(), er = E.getBoundingClientRect();
+      st = { x: e.clientX, y: e.clientY, cx: (r.left + r.width / 2 - er.left) / er.width * 100, ty: (r.top - er.top) / er.height * 100,
+        w: r.width, hh: r.height / er.height * 100, ew: er.width, eh: er.height, k: +CFG.hs || 1, d: cnt() > 1 ? two() : 0 };
+    }
+    function place(cx, ty) {
+      var hh = h.getBoundingClientRect().height / st.eh * 100;
+      CFG.hp = { x: +Math.max(3, Math.min(97, cx)).toFixed(2), y: +Math.max(0, Math.min(100 - Math.min(hh, 100), ty)).toFixed(2) }; applyHP();
+    }
+    h.addEventListener('pointerdown', function (e) {
+      if (!EDIT) return; e.preventDefault(); e.stopPropagation();
+      if (e.target.closest && e.target.closest('.dn')) { setEdit(false); return; }
+      try { h.setPointerCapture(e.pointerId); } catch (x) {}
+      P[e.pointerId] = { x: e.clientX, y: e.clientY };
+      md = cnt() > 1 ? 'pinch' : (e.target.closest && e.target.closest('.rz') ? 'rz' : 'move'); begin(e);
+    });
+    h.addEventListener('pointermove', function (e) {
+      if (!EDIT || !P[e.pointerId] || !st) return; e.preventDefault(); P[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (md === 'move') place(st.cx + (e.clientX - st.x) / st.ew * 100, st.ty + (e.clientY - st.y) / st.eh * 100);
+      else {
+        var f = md === 'pinch' ? two() / st.d : (st.w + 2 * (e.clientX - st.x)) / st.w;
+        var old = +CFG.hs || 1; CFG.hs = +Math.max(.4, Math.min(2.5, st.k * f)).toFixed(3); applyHP();
+        if (CFG.hs > old && h.getBoundingClientRect().height > st.eh * .98) { CFG.hs = old; applyHP(); } /* не больше своей зоны экрана */
+        place(st.cx, st.ty);
+      }
+    });
+    function end(e) { if (!P[e.pointerId]) return; delete P[e.pointerId]; if (!cnt()) { md = null; st = null; save(); } else { md = 'move'; var k = Object.keys(P)[0]; begin({ clientX: P[k].x, clientY: P[k].y }); } }
+    h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
+    ['click', 'touchstart', 'mousedown'].forEach(function (t) { h.addEventListener(t, function (e) { if (EDIT) e.stopPropagation(); }); });
+  })();
   var HT = null; function hintLoop() { clearTimeout(HT); hint(); HT = setTimeout(hintLoop, 5000); }
 
   /* ---------- комментатор читает подсказки: то EN, то RU ---------- */
@@ -300,13 +362,14 @@
     var tb = document.createElement('button'); tb.id = 'engtb'; tb.title = 'Тест: лайки, комменты, подписки'; tb.textContent = '🧪';
     fr.insertBefore(tb, sb);
     var bar = document.createElement('div'); bar.id = 'engbar';
-    bar.innerHTML = '<button id="engL">❤ +10 лайков</button><button id="engC">💬 Коммент с ником игрока</button><button id="engF">⭐ Подписка</button><button id="engS">🔁 Репост</button><button id="engA">▶ Авто-активность</button>';
+    bar.innerHTML = '<button id="engL">❤ +10 лайков</button><button id="engC">💬 Коммент с ником игрока</button><button id="engF">⭐ Подписка</button><button id="engS">🔁 Репост</button><button id="engA">▶ Авто-активность</button><button id="engMv2">✋ Двигать подсказки</button>';
     fr.parentNode.insertBefore(bar, fr.nextSibling);
     tb.onclick = function () { document.body.classList.toggle('engtest'); try { if (typeof resize === 'function') setTimeout(resize, 30); window.dispatchEvent(new Event('resize')); } catch (e) {} };
     $('engL').onclick = function () { like(rn(), 10, Math.floor(Math.random() * N())); };
     var tnick = function () { var i = Math.floor(Math.random() * N()); return (Math.random() < .5 ? '@' : '') + nickOf(i); };
     $('engC').onclick = function () { chat(newName(), tnick()); };
     $('engF').onclick = function () { follow(newName()); }; $('engS').onclick = function () { share(newName()); };
+    $('engMv2').onclick = function () { if (!CFG.hints) { CFG.hints = true; save(); hint(); } setEdit(!EDIT); };
     var AT = 0;
     $('engA').onclick = function () {
       var b = this; if (ST.auto) { clearInterval(ST.auto); ST.auto = null; b.classList.remove('on'); b.textContent = '▶ Авто-активность'; return; }
@@ -323,6 +386,9 @@
   sec.innerHTML = '<h3>🔥 Вовлечение зрителей</h3>' +
     '<p class="hint">Лайки, комментарии, подписки и репосты зрителей видны на экране. Чтобы вступить в команду, зритель пишет в комментариях ник игрока, за которого болеет (ник задаётся кнопкой «Aa» — текст под очками; регистр, @ и пробелы не важны). Цифры больше не работают. Если ник игроку не задан — зрители пишут цвет (RED / красные). Строка с подсказкой и никами всегда видна под подсказками. Лайки заполняют шкалу команды, полная шкала = ' + esc(G.freeRu || 'бесплатный мяч') + '. Лайки не дотягивают команду выше 90% цели — добить может только подарок. Кнопка 🧪 рядом с ⚙ открывает тест-кнопки.</p>' +
     '<div class="row trow"><button id="engLk"></button><button id="engHn"></button>' + (STRIP ? '' : '<button id="engTp"></button>') + '<button id="engLg"></button></div>' +
+    '<label>Окно подсказок на экране</label>' +
+    '<p class="hint">Нажми «✋ Двигать подсказки» — настройки закроются, окно подсказок обведётся зелёным пунктиром. Тяни его пальцем, чтобы передвинуть; размер — зелёный кружок ⤡ в углу или щипок двумя пальцами. Потом нажми «✔ Готово». Место и размер запоминаются для этой игры.</p>' +
+    '<div class="row trow"><button id="engMv">✋ Двигать подсказки</button><button id="engMr">↺ Вернуть на место</button></div>' +
     '<label>Сколько лайков нужно на бонус (' + esc(G.freeRu || 'бесплатный мяч') + ')</label>' +
     '<div class="row trow"><input type="range" id="engTh" min="50" max="1000" step="50" class="rng"><span class="tst" id="engThv"></span></div>' +
     '<p class="hint">Голоса и музыка настраиваются в разделе «🎙 Голоса и музыка».</p>';
@@ -356,6 +422,9 @@
   $('engLg').onclick = function () { CFG.lang = { both: 'en', en: 'ru', ru: 'both' }[CFG.lang] || 'both'; save(); setUI(); hint(); };
   $('engVh').onclick = function () { CFG.voice = { mix: 'en', en: 'ru', ru: 'off', off: 'mix' }[CFG.voice] || 'mix'; save(); setUI(); };
   $('engVi').onclick = function () { CFG.vint = { 5: 10, 10: 15, 15: 20, 20: 5 }[CFG.vint] || 5; save(); setUI(); };
+  $('engMv').onclick = function () { if (!CFG.hints) { CFG.hints = true; save(); setUI(); }
+    var t = $('tov'); if (t) t.classList.remove('show'); hint(); setTimeout(function () { setEdit(true); }, 350); };
+  $('engMr').onclick = function () { CFG.hp = null; CFG.hs = 1; save(); applyHP(); };
   $('engTh').oninput = function () { CFG.th = +this.value; save(); setUI(); ui(); };
   function ruSel() {
     var sel = $('engRv'); if (!sel || !window.CMT || !CMT.ruList) return; var cur = CMT.ruChoice(), h = '';
@@ -376,5 +445,6 @@
     if (D !== ST.gen) { ST.gen = D; for (var i = 0; i < ST.L.length; i++) ST.L[i] = 0; ui(); }
     top();
   }, 500);
-  hintLoop(); ui();
+  applyHP(); hintLoop(); ui();
+  window.addEventListener('resize', function () { var h = $('engH'); if (h) fit(h); });
 })();
