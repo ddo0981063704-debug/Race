@@ -71,6 +71,9 @@
     '#eng .tf .rz,#eng .tf .dn{display:none}#eng.edit .tf .rz,#eng.edit .tf .dn{display:flex;align-items:center;justify-content:center;position:absolute;font-family:system-ui,sans-serif;font-weight:800;color:#06220f;background:#3cff9a;box-shadow:0 0 8px rgba(0,0,0,.6)}' +
     '#eng.edit .tf .rz{right:-16px;bottom:-16px;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:nwse-resize}#eng.edit .tf .dn{left:0;top:-32px;height:26px;padding:0 12px;border-radius:14px;font-size:13px;white-space:nowrap;cursor:pointer}' +
     '#eng .tf{z-index:3}' +
+    /* размер текста: верхняя подсказка (--fa) и нижняя строка «как вступить» (--fb) — отдельно, из настроек */
+    '#eng .hint{--hu:var(--u)}#eng .hint .rot{--u:calc(var(--hu) * var(--fa,1))}#eng .hint .jn{--u:calc(var(--hu) * var(--fb,1))}' +
+    '#eng .hint.wa .rot p,#eng .hint.wb .jn p,#eng .hint.wb .jn p.jk{white-space:normal;text-overflow:clip}' +
     '#eng .hint{z-index:3}#engF .hint{position:absolute}#eng.edit .hint{pointer-events:auto;touch-action:none;cursor:move;outline:2px dashed #3cff9a;outline-offset:3px;-webkit-user-select:none;user-select:none}' +
     '#eng .hint .rz,#eng .hint .dn{display:none}#eng.edit .hint .rz,#eng.edit .hint .dn{display:flex;align-items:center;justify-content:center;position:absolute;font-family:system-ui,sans-serif;font-weight:800;color:#06220f;background:#3cff9a;box-shadow:0 0 8px rgba(0,0,0,.6)}' +
     '#eng.edit .hint .rz{right:2px;bottom:2px;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:nwse-resize}' +
@@ -299,7 +302,12 @@
     }
     if (m.id === 'engH') fit(h); keepIn(m);
   }
-  function applyHP() { MV.forEach(apply1); }
+  function applyHP() { applyF(true); MV.forEach(apply1); }
+  function applyF(quiet) { /* размер текста верхней и нижней подсказки */
+    var h = $('engH'); if (!h) return; var a = +CFG.fa || 1, b = +CFG.fb || 1;
+    h.style.setProperty('--fa', a); h.style.setProperty('--fb', b); h.classList.toggle('wa', a > 1.02); h.classList.toggle('wb', b > 1.02);
+    if (!quiet) { fit(h); if (MV[0] && MV[0].id === 'engH') keepIn(MV[0]); }
+  }
   /* окна бывают разной высоты — не даём им вылезти за край экрана (сохранённое место не меняется) */
   function keepIn(m) {
     var h = $(m.id); if (!CFG[m.pk] || !h || !h.offsetHeight) return; var H = innerHeight, W = innerWidth, r = box(h);
@@ -445,6 +453,11 @@
     '<label>Окна на экране: подсказки' + (STRIP ? '' : ' и TOP FANS') + '</label>' +
     '<p class="hint">Нажми «✋ Двигать окна» — настройки закроются, окно подсказок' + (STRIP ? '' : ' и TOP FANS') + ' обведутся зелёным пунктиром. Тяни окно пальцем в любое место экрана; размер — зелёный кружок ⤡ в углу или щипок двумя пальцами. Потом нажми «✔ Готово». Место и размер запоминаются для этой игры.</p>' +
     '<div class="row trow"><button id="engMv">✋ Двигать окна</button><button id="engMr">↺ Вернуть на место</button></div>' +
+    '<label>Размер текста: верхняя подсказка</label>' +
+    '<div class="row trow"><input type="range" id="engFa" min="50" max="250" step="5" class="rng"><span class="tst" id="engFav"></span></div>' +
+    '<label>Размер текста: нижняя подсказка (как вступить в команду)</label>' +
+    '<div class="row trow"><input type="range" id="engFb" min="50" max="250" step="5" class="rng"><span class="tst" id="engFbv"></span></div>' +
+    '<p class="hint">100% — обычный размер. Если текст крупнее, чем помещается в окно, он переносится на следующую строку — окно станет выше (ширину окна меняй через «✋ Двигать окна»).</p>' +
     '<label>Сколько лайков нужно на бонус (' + esc(G.freeRu || 'бесплатный мяч') + ')</label>' +
     '<div class="row trow"><input type="range" id="engTh" min="50" max="1000" step="50" class="rng"><span class="tst" id="engThv"></span></div>' +
     '<p class="hint">Голоса и музыка настраиваются в разделе «🎙 Голоса и музыка».</p>';
@@ -471,6 +484,8 @@
     $('engVh').textContent = '🗣 Подсказки голосом: ' + ({ mix: 'EN + RU по очереди', en: 'только EN', ru: 'только RU', off: 'выкл' })[CFG.voice];
     $('engVi').textContent = '⏱ Пауза перед подсказкой: ' + CFG.vint + ' с';
     $('engTh').value = CFG.th; $('engThv').textContent = CFG.th + ' ❤';
+    $('engFa').value = Math.round((+CFG.fa || 1) * 100); $('engFav').textContent = Math.round((+CFG.fa || 1) * 100) + '%';
+    $('engFb').value = Math.round((+CFG.fb || 1) * 100); $('engFbv').textContent = Math.round((+CFG.fb || 1) * 100) + '%';
   }
   $('engLk').onclick = function () { CFG.likes = !CFG.likes; save(); setUI(); ui(); };
   $('engHn').onclick = function () { CFG.hints = !CFG.hints; save(); setUI(); hint(); };
@@ -481,6 +496,8 @@
   $('engMv').onclick = function () { if (!CFG.hints) { CFG.hints = true; save(); setUI(); }
     var t = $('tov'); if (t) t.classList.remove('show'); hint(); setTimeout(function () { setEdit(true); }, 350); };
   $('engMr').onclick = function () { CFG.hp = CFG.tp = null; CFG.hs = CFG.ts = 1; save(); applyHP(); };
+  $('engFa').oninput = function () { CFG.fa = +this.value / 100; save(); setUI(); applyF(); };
+  $('engFb').oninput = function () { CFG.fb = +this.value / 100; save(); setUI(); applyF(); };
   $('engTh').oninput = function () { CFG.th = +this.value; save(); setUI(); ui(); };
   function ruSel() {
     var sel = $('engRv'); if (!sel || !window.CMT || !CMT.ruList) return; var cur = CMT.ruChoice(), h = '';
