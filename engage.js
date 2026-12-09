@@ -61,7 +61,7 @@
     '#eng .hint em{font-style:normal;color:var(--c)}#eng .hint .rot{transition:opacity .3s}#eng .hint.off .rot{opacity:0}' +
     '#eng .hint .jn{margin-top:calc(.7*var(--u));padding-top:calc(.6*var(--u));border-top:1px solid rgba(255,197,107,.45);font-family:' + F_RU + ';font-weight:800;color:#fff}' +
     '#eng .hint .jn p{font-size:calc(2.9*var(--u))}#eng .hint .jn p.jk{font-family:' + F_EN + ';font-size:calc(3.6*var(--ek)*var(--u));margin-top:calc(.3*var(--u))}#eng .hint .jn i{font-style:normal;color:#ffc56b}' +
-    '#eng .hint{z-index:3}#eng.edit .hint{pointer-events:auto;touch-action:none;cursor:move;outline:2px dashed #3cff9a;outline-offset:3px;-webkit-user-select:none;user-select:none}' +
+    '#eng .hint{z-index:3}#engF .hint{position:absolute}#eng.edit .hint{pointer-events:auto;touch-action:none;cursor:move;outline:2px dashed #3cff9a;outline-offset:3px;-webkit-user-select:none;user-select:none}' +
     '#eng .hint .rz,#eng .hint .dn{display:none}#eng.edit .hint .rz,#eng.edit .hint .dn{display:flex;align-items:center;justify-content:center;position:absolute;font-family:system-ui,sans-serif;font-weight:800;color:#06220f;background:#3cff9a;box-shadow:0 0 8px rgba(0,0,0,.6)}' +
     '#eng.edit .hint .rz{right:2px;bottom:2px;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:nwse-resize}' +
     '#eng.edit .hint .dn{left:2px;top:2px;height:26px;padding:0 12px;border-radius:14px;font-size:13px;white-space:nowrap;cursor:pointer}' +
@@ -91,6 +91,10 @@
     '#engtb,#engvb{flex:none;margin:0;min-width:48px;padding:0 6px;font-size:20px}#engvb{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26}#engvb.off{--b:#9c1f33;--l:#e2546a;--d:#4f0c18;opacity:.85}body.engtest #engtb{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26;background:#1f8b5c}' +
     '#engset select{flex:1;min-height:38px;font:inherit;font-size:13px;color:#fff;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.22);border-radius:10px;padding:6px}' +
     '#engset .rng{flex:1 1 auto}';
+  /* те же стили подсказки — для окна, вынесенного на общий слой экрана #engF */
+  css += (css.match(/[^{}]*\{[^{}]*\}/g) || []).map(function (r) { var i = r.indexOf('{'), sel = r.slice(0, i);
+    var a = sel.split(',').filter(function (x) { return /#eng[ .]/.test(x) && x.indexOf('.hint') > -1 && x.indexOf('@') < 0; });
+    return a.length ? a.map(function (x) { return x.replace('#eng', '#engF'); }).join(',') + r.slice(i) : ''; }).join('');
   var stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
   if (G.vars) { var vs = ''; for (var v in G.vars) vs += '--' + v + ':' + G.vars[v] + ';'; stl.textContent += '#eng{' + vs + '}'; }
 
@@ -246,26 +250,41 @@
       h.classList.remove('off'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
     }, 300);
   }
-  /* ---------- окно подсказок: двигать и менять размер ----------
-     Настройки → «✋ Двигать подсказки»: окно обводится пунктиром; тянуть пальцем — двигать,
-     зелёный кружок ⤡ в углу или щипок двумя пальцами — размер; «✔ Готово» — закрепить. Место хранится в этой игре. */
-  var EDIT = false, BASEU = STRIP ? 'min(1.25cqw,3.6cqh)' : 'min(1cqw,1.5cqh)', BASEW = STRIP ? '94cqw' : 'var(--hw,56cqw)';
+  /* ---------- окно подсказок: двигать по ВСЕМУ экрану и менять размер ----------
+     Настройки → «✋ Двигать подсказки»: окно обводится пунктиром; тянуть пальцем — двигать куда угодно по экрану,
+     зелёный кружок ⤡ в углу или щипок двумя пальцами — размер; «✔ Готово» — закрепить. Место хранится в этой игре.
+     Сдвинутое окно живёт в отдельном слое #engF поверх всего экрана (под окнами настроек), а не внутри секции игры. */
+  var EDIT = false, FL = document.createElement('div'); FL.id = 'engF'; if (STRIP) FL.className = 'strip';
+  FL.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9;color:#fff;--ek:' + EK + ';font-family:' + F_EN;
+  document.body.appendChild(FL);
+  if (CFG.hp && CFG.hp.v !== 2) { CFG.hp = null; CFG.hs = 1; } /* старое место было внутри секции — сбрасываем */
+  function baseU() { var r = E.getBoundingClientRect(); return STRIP ? Math.min(r.width * .0125, r.height * .036) : Math.min(r.width * .01, r.height * .015); }
+  function baseW() { var r = E.getBoundingClientRect(), m = String(getComputedStyle(E).getPropertyValue('--hw') || '').match(/[\d.]+/); return r.width * (STRIP ? .94 : (m ? +m[0] : 56) / 100); }
   function deco(h) { if (!EDIT) return; h.insertAdjacentHTML('beforeend', '<b class="dn">✔ Готово</b><b class="rz">⤡</b>'); }
   function applyHP() {
     var h = $('engH'); if (!h) return; var k = +CFG.hs || 1, p = CFG.hp;
-    h.style.setProperty('--u', 'calc(' + BASEU + ' * ' + k + ')');
-    h.style.width = k === 1 ? '' : 'min(98cqw, calc(' + BASEW + ' * ' + k + '))';
-    if (p) { h.style.left = p.x + '%'; h.style.top = p.y + '%'; h.style.bottom = 'auto'; } else { h.style.left = h.style.top = h.style.bottom = ''; }
+    if (p) {
+      if (h.parentNode !== FL) FL.appendChild(h);
+      h.style.setProperty('--u', (baseU() * k).toFixed(2) + 'px');
+      h.style.width = Math.min(innerWidth * .98, baseW() * k).toFixed(1) + 'px';
+      h.style.left = p.x + '%'; h.style.top = p.y + '%'; h.style.bottom = 'auto';
+    } else {
+      if (h.parentNode !== E) E.insertBefore(h, $('engEms') || E.querySelector('.em') || null);
+      h.style.removeProperty('--u'); h.style.width = h.style.left = h.style.top = h.style.bottom = '';
+    }
     fit(h); keepIn(h);
   }
-  /* подсказки бывают разной высоты — не даём окну вылезти за край своей зоны (сохранённое место не меняется) */
+  /* подсказки бывают разной высоты — не даём окну вылезти за край экрана (сохранённое место не меняется) */
   function keepIn(h) {
-    if (!CFG.hp || !h || !h.offsetHeight) return; var er = E.getBoundingClientRect(), r = h.getBoundingClientRect(), k = +CFG.hs || 1;
-    if (r.height > er.height * .98) { h.style.setProperty('--u', 'calc(' + BASEU + ' * ' + (k * er.height * .96 / r.height).toFixed(3) + ')'); fit(h); r = h.getBoundingClientRect(); }
-    var top = Math.min(CFG.hp.y, Math.max(0, (er.height - r.height) / er.height * 100)); h.style.top = top + '%';
+    if (!CFG.hp || !h || !h.offsetHeight) return; var H = innerHeight, r = h.getBoundingClientRect();
+    if (r.height > H * .98) { h.style.setProperty('--u', (baseU() * (+CFG.hs || 1) * H * .96 / r.height).toFixed(2) + 'px'); fit(h); r = h.getBoundingClientRect(); }
+    h.style.top = Math.min(CFG.hp.y, Math.max(0, (H - r.height) / H * 100)) + '%';
   }
   function setEdit(on) {
-    EDIT = !!on; E.classList.toggle('edit', EDIT); var h = $('engH'); if (!h) return;
+    EDIT = !!on; E.classList.toggle('edit', EDIT); FL.classList.toggle('edit', EDIT); var h = $('engH'); if (!h) return;
+    if (EDIT && !CFG.hp) { /* первый раз: переносим окно на общий слой экрана ровно туда, где оно стоит */
+      var r = h.getBoundingClientRect(); CFG.hs = 1; CFG.hp = { v: 2, x: +((r.left + r.width / 2) / innerWidth * 100).toFixed(2), y: +(r.top / innerHeight * 100).toFixed(2) }; applyHP();
+    }
     h.querySelectorAll('.dn,.rz').forEach(function (x) { x.remove(); }); deco(h);
     if (EDIT) { clearTimeout(HT); } else { save(); hintLoop(); } /* пока двигаем — подсказки не листаются */
     var b = $('engMv2'); if (b) b.classList.toggle('on', EDIT);
@@ -275,13 +294,12 @@
     function cnt() { return Object.keys(P).length; }
     function two() { var a = Object.keys(P).map(function (k) { return P[k]; }); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; }
     function begin(e) {
-      var r = h.getBoundingClientRect(), er = E.getBoundingClientRect();
-      st = { x: e.clientX, y: e.clientY, cx: (r.left + r.width / 2 - er.left) / er.width * 100, ty: (r.top - er.top) / er.height * 100,
-        w: r.width, hh: r.height / er.height * 100, ew: er.width, eh: er.height, k: +CFG.hs || 1, d: cnt() > 1 ? two() : 0 };
+      var r = h.getBoundingClientRect();
+      st = { x: e.clientX, y: e.clientY, cx: (r.left + r.width / 2) / innerWidth * 100, ty: r.top / innerHeight * 100, w: r.width, k: +CFG.hs || 1, d: cnt() > 1 ? two() : 0 };
     }
     function place(cx, ty) {
-      var hh = h.getBoundingClientRect().height / st.eh * 100;
-      CFG.hp = { x: +Math.max(3, Math.min(97, cx)).toFixed(2), y: +Math.max(0, Math.min(100 - Math.min(hh, 100), ty)).toFixed(2) }; applyHP();
+      var hh = h.getBoundingClientRect().height / innerHeight * 100;
+      CFG.hp = { v: 2, x: +Math.max(3, Math.min(97, cx)).toFixed(2), y: +Math.max(0, Math.min(100 - Math.min(hh, 100), ty)).toFixed(2) }; applyHP();
     }
     h.addEventListener('pointerdown', function (e) {
       if (!EDIT) return; e.preventDefault(); e.stopPropagation();
@@ -292,11 +310,11 @@
     });
     h.addEventListener('pointermove', function (e) {
       if (!EDIT || !P[e.pointerId] || !st) return; e.preventDefault(); P[e.pointerId] = { x: e.clientX, y: e.clientY };
-      if (md === 'move') place(st.cx + (e.clientX - st.x) / st.ew * 100, st.ty + (e.clientY - st.y) / st.eh * 100);
+      if (md === 'move') place(st.cx + (e.clientX - st.x) / innerWidth * 100, st.ty + (e.clientY - st.y) / innerHeight * 100);
       else {
         var f = md === 'pinch' ? two() / st.d : (st.w + 2 * (e.clientX - st.x)) / st.w;
-        var old = +CFG.hs || 1; CFG.hs = +Math.max(.4, Math.min(2.5, st.k * f)).toFixed(3); applyHP();
-        if (CFG.hs > old && h.getBoundingClientRect().height > st.eh * .98) { CFG.hs = old; applyHP(); } /* не больше своей зоны экрана */
+        var old = +CFG.hs || 1; CFG.hs = +Math.max(.4, Math.min(3.5, st.k * f)).toFixed(3); applyHP();
+        if (CFG.hs > old && h.getBoundingClientRect().height > innerHeight * .98) { CFG.hs = old; applyHP(); } /* не больше экрана */
         place(st.cx, st.ty);
       }
     });
@@ -446,5 +464,5 @@
     top();
   }, 500);
   applyHP(); hintLoop(); ui();
-  window.addEventListener('resize', function () { var h = $('engH'); if (h) fit(h); });
+  window.addEventListener('resize', function () { setTimeout(applyHP, 60); });
 })();
