@@ -67,6 +67,10 @@
     '#eng.strip .hint .sd{bottom:auto;top:0}#eng.strip .hint .em{width:calc(24*var(--u));display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:calc(.8*var(--u));padding:calc(.5*var(--u)) calc(.9*var(--u))}' +
     '#eng.strip .hint .em .t{text-align:left}#eng.strip .hint .em .f{text-align:right}#eng.strip .hint .em .bar{grid-column:1/3;grid-row:2;margin:calc(.4*var(--u)) 0 0;height:calc(1.2*var(--u))}' +
     '#eng.strip .hint.hint{width:calc(94cqw - 51*var(--u))}#eng .hint.pop{animation:none}#eng .hint.pop .hc{animation:engPop2 .45s ease-out}@keyframes engPop2{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:none}}' +
+    '#eng.edit .tf{display:block;min-height:calc(9*var(--u));pointer-events:auto;touch-action:none;cursor:move;outline:2px dashed #3cff9a;outline-offset:3px;-webkit-user-select:none;user-select:none}' +
+    '#eng .tf .rz,#eng .tf .dn{display:none}#eng.edit .tf .rz,#eng.edit .tf .dn{display:flex;align-items:center;justify-content:center;position:absolute;font-family:system-ui,sans-serif;font-weight:800;color:#06220f;background:#3cff9a;box-shadow:0 0 8px rgba(0,0,0,.6)}' +
+    '#eng.edit .tf .rz{right:-16px;bottom:-16px;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:nwse-resize}#eng.edit .tf .dn{left:0;top:-32px;height:26px;padding:0 12px;border-radius:14px;font-size:13px;white-space:nowrap;cursor:pointer}' +
+    '#eng .tf{z-index:3}' +
     '#eng .hint{z-index:3}#engF .hint{position:absolute}#eng.edit .hint{pointer-events:auto;touch-action:none;cursor:move;outline:2px dashed #3cff9a;outline-offset:3px;-webkit-user-select:none;user-select:none}' +
     '#eng .hint .rz,#eng .hint .dn{display:none}#eng.edit .hint .rz,#eng.edit .hint .dn{display:flex;align-items:center;justify-content:center;position:absolute;font-family:system-ui,sans-serif;font-weight:800;color:#06220f;background:#3cff9a;box-shadow:0 0 8px rgba(0,0,0,.6)}' +
     '#eng.edit .hint .rz{right:2px;bottom:2px;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:nwse-resize}' +
@@ -99,7 +103,7 @@
     '#engset .rng{flex:1 1 auto}';
   /* те же стили подсказки — для окна, вынесенного на общий слой экрана #engF */
   css += (css.match(/[^{}]*\{[^{}]*\}/g) || []).map(function (r) { var i = r.indexOf('{'), sel = r.slice(0, i);
-    var a = sel.split(',').filter(function (x) { return /#eng[ .]/.test(x) && (x.indexOf('.hint') > -1 || x.indexOf('.em') > -1) && x.indexOf('@') < 0; });
+    var a = sel.split(',').filter(function (x) { return /#eng[ .]/.test(x) && (x.indexOf('.hint') > -1 || x.indexOf('.em') > -1 || x.indexOf('.tf') > -1) && x.indexOf('@') < 0; });
     return a.length ? a.map(function (x) { return x.replace('#eng', '#engF'); }).join(',') + r.slice(i) : ''; }).join('');
   var stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
   if (G.vars) { var vs = ''; for (var v in G.vars) vs += '--' + v + ':' + G.vars[v] + ';'; stl.textContent += '#eng{' + vs + '}'; }
@@ -264,39 +268,43 @@
       h.classList.remove('off'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
     }, 300);
   }
-  /* ---------- окно подсказок: двигать по ВСЕМУ экрану и менять размер ----------
-     Настройки → «✋ Двигать подсказки»: окно обводится пунктиром; тянуть пальцем — двигать куда угодно по экрану,
-     зелёный кружок ⤡ в углу или щипок двумя пальцами — размер; «✔ Готово» — закрепить. Место хранится в этой игре.
-     Сдвинутое окно живёт в отдельном слое #engF поверх всего экрана (под окнами настроек), а не внутри секции игры. */
+  /* ---------- окна на экране: двигать по ВСЕМУ экрану и менять размер ----------
+     Подсказки (вместе со шкалами по бокам) и TOP FANS. Настройки → «✋ Двигать окна»: окна обводятся пунктиром;
+     тянуть пальцем — двигать куда угодно, зелёный кружок ⤡ в углу или щипок двумя пальцами — размер; «✔ Готово» — закрепить.
+     Сдвинутые окна живут в отдельном слое #engF поверх всего экрана (под окнами настроек). Место хранится в этой игре. */
   var EDIT = false, FL = document.createElement('div'); FL.id = 'engF'; if (STRIP) FL.className = 'strip';
   FL.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9;color:#fff;--ek:' + EK + ';font-family:' + F_EN;
   document.body.appendChild(FL);
   if (CFG.hp && CFG.hp.v !== 2) { CFG.hp = null; CFG.hs = 1; } /* старое место было внутри секции — сбрасываем */
   function baseU() { var r = E.getBoundingClientRect(); return STRIP ? Math.min(r.width * .0125, r.height * .036) : Math.min(r.width * .01, r.height * .015); }
-  function baseW() { var r = E.getBoundingClientRect(), m = String(getComputedStyle(E).getPropertyValue('--hw') || '').match(/[\d.]+/); return STRIP ? r.width * .94 - 51 * baseU() : r.width * (m ? +m[0] : 56) / 100; }
-  function sideW() { return (STRIP ? 25.4 : 20.4) * baseU() * (+CFG.hs || 1); } /* ширина шкалы сбоку + зазор */
+  function hintW() { var r = E.getBoundingClientRect(), m = String(getComputedStyle(E).getPropertyValue('--hw') || '').match(/[\d.]+/); return STRIP ? r.width * .94 - 51 * baseU() : r.width * (m ? +m[0] : 56) / 100; }
+  var MV = [ /* ctr — x хранится как центр окна (у подсказок translateX(-50%)), иначе как левый край */
+    { id: 'engH', pk: 'hp', sk: 'hs', ctr: true, side: (STRIP ? 25.4 : 20.4), bw: hintW },
+    { id: 'engTop', pk: 'tp', sk: 'ts', ctr: false, side: 0, bw: function () { return E.getBoundingClientRect().width * (PIX ? .28 : .24); } }
+  ].filter(function (m) { return !!$(m.id); });
   function deco(h) { h.querySelectorAll('.dn,.rz').forEach(function (x) { x.remove(); }); if (!EDIT) return; h.insertAdjacentHTML('beforeend', '<b class="dn">✔ Готово</b><b class="rz">⤡</b>'); }
-  function applyHP() {
-    var h = $('engH'); if (!h) return; var k = +CFG.hs || 1, p = CFG.hp;
+  function apply1(m) {
+    var h = $(m.id); if (!h) return; var k = +CFG[m.sk] || 1, p = CFG[m.pk];
     if (p) {
       if (h.parentNode !== FL) FL.appendChild(h);
       h.style.setProperty('--u', (baseU() * k).toFixed(2) + 'px');
-      h.style.width = Math.max(60, Math.min(innerWidth * .98 - 2 * sideW(), baseW() * k)).toFixed(1) + 'px';
+      h.style.width = Math.max(60, Math.min(innerWidth * .98 - 2 * m.side * baseU() * k, m.bw() * k)).toFixed(1) + 'px';
       h.style.left = p.x + '%'; h.style.top = p.y + '%'; h.style.bottom = 'auto';
     } else {
       if (h.parentNode !== E) E.appendChild(h);
       h.style.removeProperty('--u'); h.style.width = h.style.left = h.style.top = h.style.bottom = '';
     }
-    fit(h); keepIn(h);
+    if (m.id === 'engH') fit(h); keepIn(m);
   }
-  /* подсказки бывают разной высоты — не даём окну вылезти за край экрана (сохранённое место не меняется) */
-  function keepIn(h) {
-    if (!CFG.hp || !h || !h.offsetHeight) return; var H = innerHeight, W = innerWidth, r = box(h);
-    if (r.height > H * .98) { h.style.setProperty('--u', (baseU() * (+CFG.hs || 1) * H * .96 / r.height).toFixed(2) + 'px'); fit(h); r = box(h); }
+  function applyHP() { MV.forEach(apply1); }
+  /* окна бывают разной высоты — не даём им вылезти за край экрана (сохранённое место не меняется) */
+  function keepIn(m) {
+    var h = $(m.id); if (!CFG[m.pk] || !h || !h.offsetHeight) return; var H = innerHeight, W = innerWidth, r = box(h);
+    if (r.height > H * .98) { h.style.setProperty('--u', (baseU() * (+CFG[m.sk] || 1) * H * .96 / r.height).toFixed(2) + 'px'); if (m.id === 'engH') fit(h); r = box(h); }
     var hr = h.getBoundingClientRect(), dy = 0, dx = 0;
     if (r.bottom > H) dy = H - r.bottom; if (r.top + dy < 0) dy = -r.top;
     if (r.right > W) dx = W - r.right; if (r.left + dx < 0) dx = -r.left;
-    if (dy) h.style.top = ((hr.top + dy) / H * 100) + '%'; if (dx) h.style.left = ((hr.left + hr.width / 2 + dx) / W * 100) + '%';
+    if (dy) h.style.top = ((hr.top + dy) / H * 100) + '%'; if (dx) h.style.left = ((hr.left + (m.ctr ? hr.width / 2 : 0) + dx) / W * 100) + '%';
   }
   function box(h) { /* окно вместе со шкалами по бокам */
     var a = [h].concat(Array.prototype.slice.call(h.querySelectorAll('.sd'))).map(function (x) { return x.getBoundingClientRect(); }).filter(function (q) { return q.width; });
@@ -305,25 +313,28 @@
     o.width = o.right - o.left; o.height = o.bottom - o.top; return o;
   }
   function setEdit(on) {
-    EDIT = !!on; E.classList.toggle('edit', EDIT); FL.classList.toggle('edit', EDIT); var h = $('engH'); if (!h) return;
-    if (EDIT && !CFG.hp) { /* первый раз: переносим окно на общий слой экрана ровно туда, где оно стоит */
-      var r = h.getBoundingClientRect(); CFG.hs = 1; CFG.hp = { v: 2, x: +((r.left + r.width / 2) / innerWidth * 100).toFixed(2), y: +(r.top / innerHeight * 100).toFixed(2) }; applyHP();
-    }
-    h.querySelectorAll('.dn,.rz').forEach(function (x) { x.remove(); }); deco(h);
+    EDIT = !!on; E.classList.toggle('edit', EDIT); FL.classList.toggle('edit', EDIT);
+    MV.forEach(function (m) {
+      var h = $(m.id); if (!h) return;
+      if (EDIT && !CFG[m.pk]) { /* первый раз: переносим окно на общий слой экрана ровно туда, где оно стоит */
+        var r = h.getBoundingClientRect(); CFG[m.sk] = 1; CFG[m.pk] = { v: 2, x: +((r.left + (m.ctr ? r.width / 2 : 0)) / innerWidth * 100).toFixed(2), y: +(r.top / innerHeight * 100).toFixed(2) }; apply1(m);
+      }
+      deco(h);
+    });
     if (EDIT) { clearTimeout(HT); } else { save(); hintLoop(); } /* пока двигаем — подсказки не листаются */
     var b = $('engMv2'); if (b) b.classList.toggle('on', EDIT);
   }
-  (function () {
-    var h = $('engH'); if (!h) return; var P = {}, md = null, st = null;
+  MV.forEach(function (m) {
+    var h = $(m.id), P = {}, md = null, st = null;
     function cnt() { return Object.keys(P).length; }
     function two() { var a = Object.keys(P).map(function (k) { return P[k]; }); return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; }
     function begin(e) {
       var r = h.getBoundingClientRect();
-      st = { x: e.clientX, y: e.clientY, cx: (r.left + r.width / 2) / innerWidth * 100, ty: r.top / innerHeight * 100, w: r.width, k: +CFG.hs || 1, d: cnt() > 1 ? two() : 0 };
+      st = { x: e.clientX, y: e.clientY, cx: (r.left + (m.ctr ? r.width / 2 : 0)) / innerWidth * 100, ty: r.top / innerHeight * 100, w: r.width, k: +CFG[m.sk] || 1, d: cnt() > 1 ? two() : 0 };
     }
     function place(cx, ty) {
-      var hh = h.getBoundingClientRect().height / innerHeight * 100;
-      CFG.hp = { v: 2, x: +Math.max(3, Math.min(97, cx)).toFixed(2), y: +Math.max(0, Math.min(100 - Math.min(hh, 100), ty)).toFixed(2) }; applyHP();
+      var r = h.getBoundingClientRect(), hh = r.height / innerHeight * 100, lo = m.ctr ? 3 : 0, hi = m.ctr ? 97 : Math.max(0, 100 - r.width / innerWidth * 100);
+      CFG[m.pk] = { v: 2, x: +Math.max(lo, Math.min(hi, cx)).toFixed(2), y: +Math.max(0, Math.min(100 - Math.min(hh, 100), ty)).toFixed(2) }; apply1(m);
     }
     h.addEventListener('pointerdown', function (e) {
       if (!EDIT) return; e.preventDefault(); e.stopPropagation();
@@ -336,16 +347,16 @@
       if (!EDIT || !P[e.pointerId] || !st) return; e.preventDefault(); P[e.pointerId] = { x: e.clientX, y: e.clientY };
       if (md === 'move') place(st.cx + (e.clientX - st.x) / innerWidth * 100, st.ty + (e.clientY - st.y) / innerHeight * 100);
       else {
-        var f = md === 'pinch' ? two() / st.d : (st.w + 2 * (e.clientX - st.x)) / st.w;
-        var old = +CFG.hs || 1; CFG.hs = +Math.max(.4, Math.min(3.5, st.k * f)).toFixed(3); applyHP();
-        if (CFG.hs > old && h.getBoundingClientRect().height > innerHeight * .98) { CFG.hs = old; applyHP(); } /* не больше экрана */
+        var f = md === 'pinch' ? two() / st.d : (st.w + (m.ctr ? 2 : 1) * (e.clientX - st.x)) / st.w;
+        var old = +CFG[m.sk] || 1; CFG[m.sk] = +Math.max(.4, Math.min(3.5, st.k * f)).toFixed(3); apply1(m);
+        if (CFG[m.sk] > old && h.getBoundingClientRect().height > innerHeight * .98) { CFG[m.sk] = old; apply1(m); } /* не больше экрана */
         place(st.cx, st.ty);
       }
     });
     function end(e) { if (!P[e.pointerId]) return; delete P[e.pointerId]; if (!cnt()) { md = null; st = null; save(); } else { md = 'move'; var k = Object.keys(P)[0]; begin({ clientX: P[k].x, clientY: P[k].y }); } }
     h.addEventListener('pointerup', end); h.addEventListener('pointercancel', end);
     ['click', 'touchstart', 'mousedown'].forEach(function (t) { h.addEventListener(t, function (e) { if (EDIT) e.stopPropagation(); }); });
-  })();
+  });
   var HT = null; function hintLoop() { clearTimeout(HT); hint(); HT = setTimeout(hintLoop, 5000); }
 
   /* ---------- комментатор читает подсказки: то EN, то RU ---------- */
@@ -404,7 +415,7 @@
     var tb = document.createElement('button'); tb.id = 'engtb'; tb.title = 'Тест: лайки, комменты, подписки'; tb.textContent = '🧪';
     fr.insertBefore(tb, sb);
     var bar = document.createElement('div'); bar.id = 'engbar';
-    bar.innerHTML = '<button id="engL">❤ +10 лайков</button><button id="engC">💬 Коммент с ником игрока</button><button id="engF">⭐ Подписка</button><button id="engS">🔁 Репост</button><button id="engA">▶ Авто-активность</button><button id="engMv2">✋ Двигать подсказки</button>';
+    bar.innerHTML = '<button id="engL">❤ +10 лайков</button><button id="engC">💬 Коммент с ником игрока</button><button id="engF">⭐ Подписка</button><button id="engS">🔁 Репост</button><button id="engA">▶ Авто-активность</button><button id="engMv2">✋ Двигать окна</button>';
     fr.parentNode.insertBefore(bar, fr.nextSibling);
     tb.onclick = function () { document.body.classList.toggle('engtest'); try { if (typeof resize === 'function') setTimeout(resize, 30); window.dispatchEvent(new Event('resize')); } catch (e) {} };
     $('engL').onclick = function () { like(rn(), 10, Math.floor(Math.random() * N())); };
@@ -428,9 +439,9 @@
   sec.innerHTML = '<h3>🔥 Вовлечение зрителей</h3>' +
     '<p class="hint">Лайки, комментарии, подписки и репосты зрителей видны на экране. Чтобы вступить в команду, зритель пишет в комментариях ник игрока, за которого болеет (ник задаётся кнопкой «Aa» — текст под очками; регистр, @ и пробелы не важны). Цифры больше не работают. Если ник игроку не задан — зрители пишут цвет (RED / красные). Строка с подсказкой и никами всегда видна под подсказками. Лайки заполняют шкалу команды, полная шкала = ' + esc(G.freeRu || 'бесплатный мяч') + '. Лайки не дотягивают команду выше 90% цели — добить может только подарок. Кнопка 🧪 рядом с ⚙ открывает тест-кнопки.</p>' +
     '<div class="row trow"><button id="engLk"></button><button id="engHn"></button>' + (STRIP ? '' : '<button id="engTp"></button>') + '<button id="engLg"></button></div>' +
-    '<label>Окно подсказок на экране</label>' +
-    '<p class="hint">Нажми «✋ Двигать подсказки» — настройки закроются, окно подсказок обведётся зелёным пунктиром. Тяни его пальцем, чтобы передвинуть; размер — зелёный кружок ⤡ в углу или щипок двумя пальцами. Потом нажми «✔ Готово». Место и размер запоминаются для этой игры.</p>' +
-    '<div class="row trow"><button id="engMv">✋ Двигать подсказки</button><button id="engMr">↺ Вернуть на место</button></div>' +
+    '<label>Окна на экране: подсказки' + (STRIP ? '' : ' и TOP FANS') + '</label>' +
+    '<p class="hint">Нажми «✋ Двигать окна» — настройки закроются, окно подсказок' + (STRIP ? '' : ' и TOP FANS') + ' обведутся зелёным пунктиром. Тяни окно пальцем в любое место экрана; размер — зелёный кружок ⤡ в углу или щипок двумя пальцами. Потом нажми «✔ Готово». Место и размер запоминаются для этой игры.</p>' +
+    '<div class="row trow"><button id="engMv">✋ Двигать окна</button><button id="engMr">↺ Вернуть на место</button></div>' +
     '<label>Сколько лайков нужно на бонус (' + esc(G.freeRu || 'бесплатный мяч') + ')</label>' +
     '<div class="row trow"><input type="range" id="engTh" min="50" max="1000" step="50" class="rng"><span class="tst" id="engThv"></span></div>' +
     '<p class="hint">Голоса и музыка настраиваются в разделе «🎙 Голоса и музыка».</p>';
@@ -466,7 +477,7 @@
   $('engVi').onclick = function () { CFG.vint = { 5: 10, 10: 15, 15: 20, 20: 5 }[CFG.vint] || 5; save(); setUI(); };
   $('engMv').onclick = function () { if (!CFG.hints) { CFG.hints = true; save(); setUI(); }
     var t = $('tov'); if (t) t.classList.remove('show'); hint(); setTimeout(function () { setEdit(true); }, 350); };
-  $('engMr').onclick = function () { CFG.hp = null; CFG.hs = 1; save(); applyHP(); };
+  $('engMr').onclick = function () { CFG.hp = CFG.tp = null; CFG.hs = CFG.ts = 1; save(); applyHP(); };
   $('engTh').oninput = function () { CFG.th = +this.value; save(); setUI(); ui(); };
   function ruSel() {
     var sel = $('engRv'); if (!sel || !window.CMT || !CMT.ruList) return; var cur = CMT.ruChoice(), h = '';
