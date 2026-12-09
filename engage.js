@@ -61,6 +61,12 @@
     '#eng .hint em{font-style:normal;color:var(--c)}#eng .hint .rot{transition:opacity .3s}#eng .hint.off .rot{opacity:0}' +
     '#eng .hint .jn{margin-top:calc(.7*var(--u));padding-top:calc(.6*var(--u));border-top:1px solid rgba(255,197,107,.45);font-family:' + F_RU + ';font-weight:800;color:#fff}' +
     '#eng .hint .jn p{font-size:calc(2.9*var(--u))}#eng .hint .jn p.jk{font-family:' + F_EN + ';font-size:calc(3.6*var(--ek)*var(--u));margin-top:calc(.3*var(--u))}#eng .hint .jn i{font-style:normal;color:#ffc56b}' +
+    /* счётчики лайков и фанов прикреплены по бокам окна подсказок и двигаются/масштабируются вместе с ним */
+    '#eng .hint .sd{position:absolute;bottom:0;display:flex;flex-direction:column;gap:calc(.8*var(--u));text-align:center}#eng .hint .sl{right:calc(100% + 1.4*var(--u))}#eng .hint .sr{left:calc(100% + 1.4*var(--u))}' +
+    '#eng .hint .em{position:static;width:calc(19*var(--u))}#eng .hint.bare{background:none;border-color:transparent;box-shadow:none}#eng .hint.bare .hc{visibility:hidden}' +
+    '#eng.strip .hint .sd{bottom:auto;top:0}#eng.strip .hint .em{width:calc(24*var(--u));display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:calc(.8*var(--u));padding:calc(.5*var(--u)) calc(.9*var(--u))}' +
+    '#eng.strip .hint .em .t{text-align:left}#eng.strip .hint .em .f{text-align:right}#eng.strip .hint .em .bar{grid-column:1/3;grid-row:2;margin:calc(.4*var(--u)) 0 0;height:calc(1.2*var(--u))}' +
+    '#eng.strip .hint.hint{width:calc(94cqw - 51*var(--u))}#eng .hint.pop{animation:none}#eng .hint.pop .hc{animation:engPop2 .45s ease-out}@keyframes engPop2{0%{transform:scale(.92)}60%{transform:scale(1.04)}100%{transform:none}}' +
     '#eng .hint{z-index:3}#engF .hint{position:absolute}#eng.edit .hint{pointer-events:auto;touch-action:none;cursor:move;outline:2px dashed #3cff9a;outline-offset:3px;-webkit-user-select:none;user-select:none}' +
     '#eng .hint .rz,#eng .hint .dn{display:none}#eng.edit .hint .rz,#eng.edit .hint .dn{display:flex;align-items:center;justify-content:center;position:absolute;font-family:system-ui,sans-serif;font-weight:800;color:#06220f;background:#3cff9a;box-shadow:0 0 8px rgba(0,0,0,.6)}' +
     '#eng.edit .hint .rz{right:2px;bottom:2px;width:30px;height:30px;border-radius:50%;font-size:16px;cursor:nwse-resize}' +
@@ -93,7 +99,7 @@
     '#engset .rng{flex:1 1 auto}';
   /* те же стили подсказки — для окна, вынесенного на общий слой экрана #engF */
   css += (css.match(/[^{}]*\{[^{}]*\}/g) || []).map(function (r) { var i = r.indexOf('{'), sel = r.slice(0, i);
-    var a = sel.split(',').filter(function (x) { return /#eng[ .]/.test(x) && x.indexOf('.hint') > -1 && x.indexOf('@') < 0; });
+    var a = sel.split(',').filter(function (x) { return /#eng[ .]/.test(x) && (x.indexOf('.hint') > -1 || x.indexOf('.em') > -1) && x.indexOf('@') < 0; });
     return a.length ? a.map(function (x) { return x.replace('#eng', '#engF'); }).join(',') + r.slice(i) : ''; }).join('');
   var stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
   if (G.vars) { var vs = ''; for (var v in G.vars) vs += '--' + v + ':' + G.vars[v] + ';'; stl.textContent += '#eng{' + vs + '}'; }
@@ -104,15 +110,23 @@
   var TQ, TH = null;
   function meters() { var n = N(), h = ''; for (var i = 0; i < n; i++) h += '<div class="em' + (STRIP ? '' : (i ? ' r' : ' l')) + '" id="engM' + i + '" style="--c:' + col(i) + '"><div class="t"></div><div class="bar"><i></i></div><div class="f"></div></div>'; return h; }
   if (STRIP) {
-    E.className = 'strip'; E.innerHTML = '<div class="hint" id="engH"></div><div class="ems" id="engEms">' + meters() + '</div>';
+    E.className = 'strip'; E.innerHTML = '<div class="hint" id="engH"></div>';
     var th = G.toastHost ? G.toastHost() : null; if (th) { if (getComputedStyle(th).position === 'static') th.style.position = 'relative'; TH = document.createElement('div'); TH.id = 'engt'; TH.innerHTML = '<div class="toasts" id="engT"></div>'; th.appendChild(TH); }
   } else {
-    E.innerHTML = '<div class="toasts" id="engT"></div><div class="tf" id="engTop"><h4>TOP FANS</h4><div></div><div></div><div></div></div><div class="hint" id="engH"></div>' + meters();
+    E.innerHTML = '<div class="toasts" id="engT"></div><div class="tf" id="engTop"><h4>TOP FANS</h4><div></div><div></div><div></div></div><div class="hint" id="engH"></div>';
   }
   host.appendChild(E); TQ = $('engT'); sync();
+  /* окно подсказок = текст (.hc) + бока с шкалами: слева первая половина участников, справа остальные */
+  $('engH').innerHTML = '<div class="hc"></div><div class="sd sl"></div><div class="sd sr"></div>';
+  function placeMeters() {
+    var h = $('engH'), n = N(), half = STRIP ? Math.ceil(n / 2) : 1, d = document.createElement('div'); d.innerHTML = meters();
+    var sl = h.querySelector('.sl'), sr = h.querySelector('.sr'); sl.innerHTML = sr.innerHTML = '';
+    Array.prototype.slice.call(d.children).forEach(function (m, i) { (i < half ? sl : sr).appendChild(m); });
+  }
+  placeMeters();
   var NB = N(); /* если число участников поменялось (гонка GTA) — перерисовываем шкалы */
   function rebuild() { var n = N(); if (n === NB) return; NB = n; sync();
-    if (STRIP) $('engEms').innerHTML = meters(); else { E.querySelectorAll('.em').forEach(function (x) { x.remove(); }); E.insertAdjacentHTML('beforeend', meters()); } ui(); }
+    placeMeters(); ui(); }
 
   /* ---------- всплывающие сообщения ---------- */
   function toast(html, c, size, ms) {
@@ -239,13 +253,13 @@
   }
   setInterval(joinUpd, 1000);
   function fit(h) { h.querySelectorAll('p').forEach(function (p) { p.style.fontSize = ''; var f = parseFloat(getComputedStyle(p).fontSize), k = 0;
-    while (p.scrollWidth > p.clientWidth && k < 14) { f *= .94; p.style.fontSize = f + 'px'; k++; } if (k) p.style.fontSize = (f * .96) + 'px'; }); }
+    while (p.scrollWidth > p.clientWidth && k < 26) { f *= .94; p.style.fontSize = f + 'px'; k++; } if (k) p.style.fontSize = (f * .96) + 'px'; }); }
   function hint() {
-    var h = $('engH'); if (!h) return; if (!CFG.hints) { h.style.display = 'none'; return; } h.style.display = '';
+    var h = $('engH'); if (!h) return; h.classList.toggle('bare', !CFG.hints); if (!CFG.hints) return; /* шкалы по бокам остаются видны */
     h.classList.add('off'); joinUpd();
     setTimeout(function () {
       ST.jl = !ST.jl; var a = HINTS(); ST.cur = ST.hintI % a.length; var x = a[ST.hintI++ % a.length], L = CFG.lang;
-      h.innerHTML = '<div class="rot">' + (L !== 'ru' ? '<p class="en">' + x[0] + '</p>' : '') + (L !== 'en' ? '<p class="ru">' + x[1] + '</p>' : '') + '</div>' + joinRow();
+      h.querySelector('.hc').innerHTML = '<div class="rot">' + (L !== 'ru' ? '<p class="en">' + x[0] + '</p>' : '') + (L !== 'en' ? '<p class="ru">' + x[1] + '</p>' : '') + '</div>' + joinRow();
       h.classList.toggle('one', L !== 'both'); deco(h); if (CFG.hp) applyHP(); else fit(h);
       h.classList.remove('off'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
     }, 300);
@@ -259,26 +273,36 @@
   document.body.appendChild(FL);
   if (CFG.hp && CFG.hp.v !== 2) { CFG.hp = null; CFG.hs = 1; } /* старое место было внутри секции — сбрасываем */
   function baseU() { var r = E.getBoundingClientRect(); return STRIP ? Math.min(r.width * .0125, r.height * .036) : Math.min(r.width * .01, r.height * .015); }
-  function baseW() { var r = E.getBoundingClientRect(), m = String(getComputedStyle(E).getPropertyValue('--hw') || '').match(/[\d.]+/); return r.width * (STRIP ? .94 : (m ? +m[0] : 56) / 100); }
-  function deco(h) { if (!EDIT) return; h.insertAdjacentHTML('beforeend', '<b class="dn">✔ Готово</b><b class="rz">⤡</b>'); }
+  function baseW() { var r = E.getBoundingClientRect(), m = String(getComputedStyle(E).getPropertyValue('--hw') || '').match(/[\d.]+/); return STRIP ? r.width * .94 - 51 * baseU() : r.width * (m ? +m[0] : 56) / 100; }
+  function sideW() { return (STRIP ? 25.4 : 20.4) * baseU() * (+CFG.hs || 1); } /* ширина шкалы сбоку + зазор */
+  function deco(h) { h.querySelectorAll('.dn,.rz').forEach(function (x) { x.remove(); }); if (!EDIT) return; h.insertAdjacentHTML('beforeend', '<b class="dn">✔ Готово</b><b class="rz">⤡</b>'); }
   function applyHP() {
     var h = $('engH'); if (!h) return; var k = +CFG.hs || 1, p = CFG.hp;
     if (p) {
       if (h.parentNode !== FL) FL.appendChild(h);
       h.style.setProperty('--u', (baseU() * k).toFixed(2) + 'px');
-      h.style.width = Math.min(innerWidth * .98, baseW() * k).toFixed(1) + 'px';
+      h.style.width = Math.max(60, Math.min(innerWidth * .98 - 2 * sideW(), baseW() * k)).toFixed(1) + 'px';
       h.style.left = p.x + '%'; h.style.top = p.y + '%'; h.style.bottom = 'auto';
     } else {
-      if (h.parentNode !== E) E.insertBefore(h, $('engEms') || E.querySelector('.em') || null);
+      if (h.parentNode !== E) E.appendChild(h);
       h.style.removeProperty('--u'); h.style.width = h.style.left = h.style.top = h.style.bottom = '';
     }
     fit(h); keepIn(h);
   }
   /* подсказки бывают разной высоты — не даём окну вылезти за край экрана (сохранённое место не меняется) */
   function keepIn(h) {
-    if (!CFG.hp || !h || !h.offsetHeight) return; var H = innerHeight, r = h.getBoundingClientRect();
-    if (r.height > H * .98) { h.style.setProperty('--u', (baseU() * (+CFG.hs || 1) * H * .96 / r.height).toFixed(2) + 'px'); fit(h); r = h.getBoundingClientRect(); }
-    h.style.top = Math.min(CFG.hp.y, Math.max(0, (H - r.height) / H * 100)) + '%';
+    if (!CFG.hp || !h || !h.offsetHeight) return; var H = innerHeight, W = innerWidth, r = box(h);
+    if (r.height > H * .98) { h.style.setProperty('--u', (baseU() * (+CFG.hs || 1) * H * .96 / r.height).toFixed(2) + 'px'); fit(h); r = box(h); }
+    var hr = h.getBoundingClientRect(), dy = 0, dx = 0;
+    if (r.bottom > H) dy = H - r.bottom; if (r.top + dy < 0) dy = -r.top;
+    if (r.right > W) dx = W - r.right; if (r.left + dx < 0) dx = -r.left;
+    if (dy) h.style.top = ((hr.top + dy) / H * 100) + '%'; if (dx) h.style.left = ((hr.left + hr.width / 2 + dx) / W * 100) + '%';
+  }
+  function box(h) { /* окно вместе со шкалами по бокам */
+    var a = [h].concat(Array.prototype.slice.call(h.querySelectorAll('.sd'))).map(function (x) { return x.getBoundingClientRect(); }).filter(function (q) { return q.width; });
+    var o = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    a.forEach(function (q) { o.left = Math.min(o.left, q.left); o.top = Math.min(o.top, q.top); o.right = Math.max(o.right, q.right); o.bottom = Math.max(o.bottom, q.bottom); });
+    o.width = o.right - o.left; o.height = o.bottom - o.top; return o;
   }
   function setEdit(on) {
     EDIT = !!on; E.classList.toggle('edit', EDIT); FL.classList.toggle('edit', EDIT); var h = $('engH'); if (!h) return;
