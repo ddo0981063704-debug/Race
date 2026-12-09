@@ -77,6 +77,9 @@
     '#eng.edit .hint .dn{left:2px;top:2px;height:26px;padding:0 12px;border-radius:14px;font-size:13px;white-space:nowrap;cursor:pointer}' +
     '#eng.strip .hint{top:1.5cqh;padding:calc(.6*var(--u)) calc(1.2*var(--u))}#eng.strip .ems{bottom:2.5cqh}#eng.strip .hint .jn{margin-top:calc(.4*var(--u));padding-top:calc(.4*var(--u))}#eng.strip .hint .jn p{font-size:calc(2.4*var(--u))}' +
     '#eng .hint .jn em{font-family:' + F_EN + ';font-size:calc(3*var(--ek)*var(--u))}#eng.strip .hint .jn{font-size:calc(2.4*var(--u));margin-top:calc(.4*var(--u));padding-top:calc(.4*var(--u))}#eng.strip .hint .jn em{font-size:calc(2.5*var(--ek)*var(--u))}#eng .hint .jn i{font-style:normal;color:#ffc56b}' +
+    /* строка «как вступить в команду» — крупно; пояснение может перенестись на 2 строки, ники — одной строкой */
+    '#eng .hint .jn p{font-size:calc(3.8*var(--u));white-space:normal;line-height:1.2;color:#ffe27a}#eng .hint .jn p.jk{white-space:nowrap;font-size:calc(4.8*var(--ek)*var(--u));margin-top:calc(.5*var(--u))}#eng .hint .jn em{font-size:inherit}' +
+    '#eng.strip .hint .jn p{font-size:calc(3.1*var(--u));white-space:nowrap}#eng.strip .hint .jn p.jk{font-size:calc(3.4*var(--ek)*var(--u));margin-top:calc(.2*var(--u))}' +
     '#eng .hint.pop{animation:engPop .45s ease-out}@keyframes engPop{0%{transform:translateX(-50%) scale(.9)}60%{transform:translateX(-50%) scale(1.05)}100%{transform:translateX(-50%) scale(1)}}' +
     '#eng .toasts{position:absolute;left:var(--tl,26cqw);right:var(--tl,26cqw);top:var(--ty,14cqh);display:flex;flex-direction:column;align-items:center;gap:calc(1*var(--u))}' +
     '#eng .toast{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(3*var(--ek)*var(--u));padding:calc(1.2*var(--u)) calc(3*var(--u));border-radius:' + RAD + ';background:linear-gradient(180deg,rgba(40,8,50,.95),rgba(14,4,26,.95));border:2px solid var(--c,#ff3d8b);box-shadow:0 0 calc(3*var(--u)) color-mix(in srgb,var(--c,#ff3d8b) 60%,transparent);animation:engIn .35s ease-out,engOut .4s ease-in forwards;animation-delay:0s,var(--d,2.6s)}' +
@@ -248,7 +251,7 @@
     if (L === 'both') L = ST.jl ? 'ru' : 'en'; /* EN и RU по очереди — так строка короче и читается */
     var lead = L === 'en' ? '💬 TO JOIN A TEAM, COMMENT THE NICK:' : '💬 ЧТОБЫ ВСТУПИТЬ В КОМАНДУ, НАПИШИ НИК:';
     var ks = nk2.join(' <i>·</i> ');
-    return STRIP ? '<div class="jn"><p>' + lead + ' ' + ks + '</p></div>' : '<div class="jn"><p>' + lead + '</p><p class="jk">' + ks + '</p></div>';
+    return '<div class="jn"><p>' + lead + '</p><p class="jk">' + ks + '</p></div>';
   }
   var JK = '';
   function joinUpd() { /* ник поменяли в настройках — обновляем строку без ожидания */
