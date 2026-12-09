@@ -1,6 +1,8 @@
 /* ================= ВОВЛЕЧЕНИЕ ЗРИТЕЛЕЙ (общий модуль для всех игр) =================
    Лайки, комментарии, подписки и репосты из эфира → эффекты на экране игры:
-   • зритель пишет номер (1, 2 …) — вступает в команду, его ник всплывает;
+   • зритель пишет в комментарии НИК игрока (текст «Aa» под очками) — вступает в его команду, его ник всплывает;
+     цифры больше не работают; если ник игроку не задан — работает название цвета (RED / красные);
+   • под подсказками всегда видна отдельная строка: как вступить в команду + ники игроков;
    • лайки заполняют шкалу команды, полная шкала = бесплатный подарок самого дешёвого уровня
      (лайки не дотягивают команду выше 90% цели — добить может только подарок);
    • подписка и репост — ник крупно на экране + буст шкалы лайков;
@@ -56,7 +58,11 @@
     '#eng .hint .en{font-size:calc(3.4*var(--ek)*var(--u));font-weight:700;letter-spacing:.4px}' +
     '#eng .hint .ru{font-size:calc(2.9*var(--u));color:#ffe27a;font-family:' + F_RU + ';font-weight:800;margin-top:calc(.3*var(--u))}' +
     '#eng .hint.one .en{font-size:calc(3.6*var(--ek)*var(--u))}#eng .hint.one .ru{font-size:calc(3.4*var(--u))}' +
-    '#eng .hint em{font-style:normal;color:var(--c)}#eng .hint.off{opacity:0;transform:translateX(-50%) translateY(calc(1.5*var(--u)))}' +
+    '#eng .hint em{font-style:normal;color:var(--c)}#eng .hint .rot{transition:opacity .3s}#eng .hint.off .rot{opacity:0}' +
+    '#eng .hint .jn{margin-top:calc(.7*var(--u));padding-top:calc(.6*var(--u));border-top:1px solid rgba(255,197,107,.45);font-family:' + F_RU + ';font-weight:800;color:#fff}' +
+    '#eng .hint .jn p{font-size:calc(2.9*var(--u))}#eng .hint .jn p.jk{font-family:' + F_EN + ';font-size:calc(3.6*var(--ek)*var(--u));margin-top:calc(.3*var(--u))}#eng .hint .jn i{font-style:normal;color:#ffc56b}' +
+    '#eng.strip .hint{top:1.5cqh;padding:calc(.6*var(--u)) calc(1.2*var(--u))}#eng.strip .ems{bottom:2.5cqh}#eng.strip .hint .jn{margin-top:calc(.4*var(--u));padding-top:calc(.4*var(--u))}#eng.strip .hint .jn p{font-size:calc(2.4*var(--u))}' +
+    '#eng .hint .jn em{font-family:' + F_EN + ';font-size:calc(3*var(--ek)*var(--u))}#eng.strip .hint .jn{font-size:calc(2.4*var(--u));margin-top:calc(.4*var(--u));padding-top:calc(.4*var(--u))}#eng.strip .hint .jn em{font-size:calc(2.5*var(--ek)*var(--u))}#eng .hint .jn i{font-style:normal;color:#ffc56b}' +
     '#eng .hint.pop{animation:engPop .45s ease-out}@keyframes engPop{0%{transform:translateX(-50%) scale(.9)}60%{transform:translateX(-50%) scale(1.05)}100%{transform:translateX(-50%) scale(1)}}' +
     '#eng .toasts{position:absolute;left:var(--tl,26cqw);right:var(--tl,26cqw);top:var(--ty,14cqh);display:flex;flex-direction:column;align-items:center;gap:calc(1*var(--u))}' +
     '#eng .toast{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:calc(3*var(--ek)*var(--u));padding:calc(1.2*var(--u)) calc(3*var(--u));border-radius:' + RAD + ';background:linear-gradient(180deg,rgba(40,8,50,.95),rgba(14,4,26,.95));border:2px solid var(--c,#ff3d8b);box-shadow:0 0 calc(3*var(--u)) color-mix(in srgb,var(--c,#ff3d8b) 60%,transparent);animation:engIn .35s ease-out,engOut .4s ease-in forwards;animation-delay:0s,var(--d,2.6s)}' +
@@ -130,14 +136,24 @@
     var n = N(), min = Infinity, a = []; for (var i = 0; i < n; i++) { if (ST.cnt[i] < min) { min = ST.cnt[i]; a = [i]; } else if (ST.cnt[i] === min) a.push(i); }
     var s = a[Math.floor(Math.random() * a.length)]; join(user, s); return s;
   }
-  function parseTeam(t) {
-    t = String(t || '').trim().toLowerCase().replace(/[!.,]+$/, ''); var n = N();
-    var d = t.match(/^#?(\d)$/); if (d) { var x = +d[1] - 1; return x >= 0 && x < n ? x : -1; }
-    for (var i = 0; i < n; i++) { var e = String(G.en(i) || '').toLowerCase(), r = RU[String(G.en(i)).toUpperCase()], l = label(i).toLowerCase();
-      if (t && (t === e || (l && t === l) || (r && (t === r[0].toLowerCase() || t === r[1] || t.indexOf(r[1].slice(0, 4)) === 0)))) return i; }
-    if (n === 2) { if (/^(🔴|❤️|❤)$/.test(t)) return 0; if (/^(🔵|💙)$/.test(t)) return 1; }
-    return -1;
+  /* вступление в команду: зритель пишет НИК игрока (регистр, @, пробелы, _ и точки не важны). Цифры не работают. */
+  function norm(x) { x = String(x || '').toLowerCase().replace(/ё/g, 'е'); try { return x.replace(/[^\p{L}\p{N}]+/gu, ''); } catch (e) { return x.replace(/[\s@_.\-!?,:;'"#*~()]+/g, ''); } }
+  function keys(i) { /* по чему узнаём команду: ник игрока; если ника нет — название цвета (EN/RU) */
+    var l = label(i); if (l) return [norm(l)].filter(Boolean);
+    var e = String(G.en(i) || ''), r = RU[e.toUpperCase()], k = [norm(e)]; if (r) k.push(norm(r[0]), norm(r[1])); return k.filter(function (x) { return x && !/^\d+$/.test(x); });
   }
+  function parseTeam(t) {
+    var c = norm(t), n = N(); if (!c) return -1;
+    var best = -1, bl = 0, hits = {};
+    for (var i = 0; i < n; i++) keys(i).forEach(function (k) {
+      if (c === k) { hits[i] = 1; if (k.length + 100 > bl) { bl = k.length + 100; best = i; } }   /* точное совпадение — главнее */
+      else if (k.length >= 3 && c.indexOf(k) > -1) { hits[i] = 1; if (k.length > bl) { bl = k.length; best = i; } } /* «go @nick!» */
+      else if (c.length >= 4 && k.indexOf(c) === 0) { hits[i] = 1; if (c.length > bl) { bl = c.length; best = i; } } /* начало ника */
+    });
+    if (best < 0 && !label(0) && n === 2) { if (/^(🔴|❤️|❤)$/.test(String(t).trim())) return 0; if (/^(🔵|💙)$/.test(String(t).trim())) return 1; }
+    return best;
+  }
+  function nickOf(i) { return label(i) || enName(i); }
 
   /* ---------- события ---------- */
   function freeGift(s) {
@@ -182,8 +198,7 @@
   var H = G.hints || {};
   function HINTS() {
     var th = CFG.th, n = N(), a = [H.gift || ['🎁 GIFT = POINTS', '🎁 ПОДАРОК = ОЧКИ']];
-    if (n === 2) a.push(['💬 TYPE 1 = ' + T(0) + ' · 2 = ' + T(1), '💬 ПИШИ 1 = ' + T(0, 1) + ' · 2 = ' + T(1, 1)]);
-    else a.push(['💬 TYPE 1–' + n + ' = ' + esc(G.teamWord ? G.teamWord[0] : 'YOUR TEAM'), '💬 ПИШИ 1–' + n + ' = ' + esc(G.teamWord ? G.teamWord[1] : 'ТВОЯ КОМАНДА')]);
+    a.push(['💬 COMMENT A PLAYER\'S NICK = JOIN THE TEAM', '💬 НАПИШИ НИК ИГРОКА = ТЫ В ЕГО КОМАНДЕ']);
     a.push(['❤ TAP = TEAM POWER', '❤ ТАПАЙ = СИЛА КОМАНДЕ']);
     if (CFG.likes) a.push(['❤ ' + th + ' LIKES = FREE ' + esc(G.freeWord || 'BALL'), '❤ ' + th + ' ЛАЙКОВ = ' + esc(G.freeShortRu || 'МЯЧ')]);
     a.push(H.big || ['🏆 BIG GIFT = MORE POINTS', '🏆 ДОРОЖЕ ПОДАРОК = БОЛЬШЕ ОЧКОВ'],
@@ -192,8 +207,7 @@
   }
   function SPOKEN() {
     var th = CFG.th, n = N(), a = [H.giftSay || ['Send a gift to score points.', 'Отправь подарок, и твоя команда получит очки.']];
-    if (n === 2) a.push(['Type one for ' + enSay(0) + ', or two for ' + enSay(1) + '.', 'Пиши один за ' + ruSay(0) + ', два за ' + ruSay(1) + '.']);
-    else a.push(['Type a number from one to ' + n + ' to pick your ' + (G.teamSay ? G.teamSay[0] : 'team') + '.', 'Напиши номер от одного до ' + n + ', чтобы выбрать ' + (G.teamSay ? G.teamSay[1] : 'команду') + '.']);
+    a.push(['To join a team, write in the comments the nickname of the player you support.', 'Чтобы вступить в команду, напиши в комментариях ник игрока, за которого болеешь.']);
     a.push(['Tap the screen to power up your team.', 'Тапай по экрану, это сила твоей команды.']);
     if (CFG.likes) a.push([th + ' likes give your team a free ' + (G.freeSay ? G.freeSay[0] : 'ball') + '.', th + ' лайков дают команде ' + (G.freeSay ? G.freeSay[1] : 'бесплатный мяч') + '.']);
     a.push(H.bigSay || ['Bigger gifts mean more points.', 'Чем дороже подарок, тем больше очков.'],
@@ -201,14 +215,29 @@
       ['Share the live to boost your team.', 'Сделай репост эфира, и твоя команда получит буст.']);
     return a;
   }
+  /* отдельная строка «как вступить в команду» — видна всегда, не мигает вместе с подсказками */
+  function joinRow() {
+    var n = N(), L = CFG.lang, nk2 = [];
+    for (var i = 0; i < n; i++) nk2.push('<em style="--c:' + col(i) + '">' + esc(nickOf(i)) + '</em>');
+    if (L === 'both') L = ST.jl ? 'ru' : 'en'; /* EN и RU по очереди — так строка короче и читается */
+    var lead = L === 'en' ? '💬 TO JOIN A TEAM, COMMENT THE NICK:' : '💬 ЧТОБЫ ВСТУПИТЬ В КОМАНДУ, НАПИШИ НИК:';
+    var ks = nk2.join(' <i>·</i> ');
+    return STRIP ? '<div class="jn"><p>' + lead + ' ' + ks + '</p></div>' : '<div class="jn"><p>' + lead + '</p><p class="jk">' + ks + '</p></div>';
+  }
+  var JK = '';
+  function joinUpd() { /* ник поменяли в настройках — обновляем строку без ожидания */
+    var h = $('engH'); if (!h || !CFG.hints) return; var r = joinRow(); if (r === JK) return; JK = r;
+    var j = h.querySelector('.jn'); if (j) { j.outerHTML = r; fit(h); }
+  }
+  setInterval(joinUpd, 1000);
   function fit(h) { h.querySelectorAll('p').forEach(function (p) { p.style.fontSize = ''; var f = parseFloat(getComputedStyle(p).fontSize), k = 0;
     while (p.scrollWidth > p.clientWidth && k < 14) { f *= .94; p.style.fontSize = f + 'px'; k++; } if (k) p.style.fontSize = (f * .96) + 'px'; }); }
   function hint() {
     var h = $('engH'); if (!h) return; if (!CFG.hints) { h.style.display = 'none'; return; } h.style.display = '';
-    h.classList.add('off');
+    h.classList.add('off'); joinUpd();
     setTimeout(function () {
-      var a = HINTS(); ST.cur = ST.hintI % a.length; var x = a[ST.hintI++ % a.length], L = CFG.lang;
-      h.innerHTML = (L !== 'ru' ? '<p class="en">' + x[0] + '</p>' : '') + (L !== 'en' ? '<p class="ru">' + x[1] + '</p>' : '');
+      ST.jl = !ST.jl; var a = HINTS(); ST.cur = ST.hintI % a.length; var x = a[ST.hintI++ % a.length], L = CFG.lang;
+      h.innerHTML = '<div class="rot">' + (L !== 'ru' ? '<p class="en">' + x[0] + '</p>' : '') + (L !== 'en' ? '<p class="ru">' + x[1] + '</p>' : '') + '</div>' + joinRow();
       h.classList.toggle('one', L !== 'both'); fit(h);
       h.classList.remove('off'); h.classList.remove('pop'); void h.offsetWidth; h.classList.add('pop');
     }, 300);
@@ -271,11 +300,12 @@
     var tb = document.createElement('button'); tb.id = 'engtb'; tb.title = 'Тест: лайки, комменты, подписки'; tb.textContent = '🧪';
     fr.insertBefore(tb, sb);
     var bar = document.createElement('div'); bar.id = 'engbar';
-    bar.innerHTML = '<button id="engL">❤ +10 лайков</button><button id="engC">💬 Коммент с номером</button><button id="engF">⭐ Подписка</button><button id="engS">🔁 Репост</button><button id="engA">▶ Авто-активность</button>';
+    bar.innerHTML = '<button id="engL">❤ +10 лайков</button><button id="engC">💬 Коммент с ником игрока</button><button id="engF">⭐ Подписка</button><button id="engS">🔁 Репост</button><button id="engA">▶ Авто-активность</button>';
     fr.parentNode.insertBefore(bar, fr.nextSibling);
     tb.onclick = function () { document.body.classList.toggle('engtest'); try { if (typeof resize === 'function') setTimeout(resize, 30); window.dispatchEvent(new Event('resize')); } catch (e) {} };
     $('engL').onclick = function () { like(rn(), 10, Math.floor(Math.random() * N())); };
-    $('engC').onclick = function () { chat(newName(), String(1 + Math.floor(Math.random() * N()))); };
+    var tnick = function () { var i = Math.floor(Math.random() * N()); return (Math.random() < .5 ? '@' : '') + nickOf(i); };
+    $('engC').onclick = function () { chat(newName(), tnick()); };
     $('engF').onclick = function () { follow(newName()); }; $('engS').onclick = function () { share(newName()); };
     var AT = 0;
     $('engA').onclick = function () {
@@ -283,7 +313,7 @@
       b.classList.add('on'); b.textContent = '■ Авто-активность'; AT = 0;
       ST.auto = setInterval(function () { AT++;
         if (Math.random() < .75) like(rn(), 1 + Math.floor(Math.random() * 12));
-        if (AT % 8 === 0) chat(newName(), String(1 + Math.floor(Math.random() * N())));
+        if (AT % 8 === 0) chat(newName(), tnick());
         if (AT % 45 === 0) follow(newName()); if (AT % 80 === 0) share(newName()); }, 350);
     };
   }
@@ -291,7 +321,7 @@
   /* ---------- настройки ---------- */
   var sec = document.createElement('div'); sec.id = 'engset';
   sec.innerHTML = '<h3>🔥 Вовлечение зрителей</h3>' +
-    '<p class="hint">Лайки, комментарии, подписки и репосты зрителей видны на экране. Зритель пишет номер (1' + (N() === 2 ? ' или 2' : '–' + N()) + ') — вступает в команду. Лайки заполняют шкалу команды, полная шкала = ' + esc(G.freeRu || 'бесплатный мяч') + '. Лайки не дотягивают команду выше 90% цели — добить может только подарок. Кнопка 🧪 рядом с ⚙ открывает тест-кнопки.</p>' +
+    '<p class="hint">Лайки, комментарии, подписки и репосты зрителей видны на экране. Чтобы вступить в команду, зритель пишет в комментариях ник игрока, за которого болеет (ник задаётся кнопкой «Aa» — текст под очками; регистр, @ и пробелы не важны). Цифры больше не работают. Если ник игроку не задан — зрители пишут цвет (RED / красные). Строка с подсказкой и никами всегда видна под подсказками. Лайки заполняют шкалу команды, полная шкала = ' + esc(G.freeRu || 'бесплатный мяч') + '. Лайки не дотягивают команду выше 90% цели — добить может только подарок. Кнопка 🧪 рядом с ⚙ открывает тест-кнопки.</p>' +
     '<div class="row trow"><button id="engLk"></button><button id="engHn"></button>' + (STRIP ? '' : '<button id="engTp"></button>') + '<button id="engLg"></button></div>' +
     '<label>Сколько лайков нужно на бонус (' + esc(G.freeRu || 'бесплатный мяч') + ')</label>' +
     '<div class="row trow"><input type="range" id="engTh" min="50" max="1000" step="50" class="rng"><span class="tst" id="engThv"></span></div>' +
