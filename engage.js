@@ -111,6 +111,15 @@
   css += (css.match(/[^{}]*\{[^{}]*\}/g) || []).map(function (r) { var i = r.indexOf('{'), sel = r.slice(0, i);
     var a = sel.split(',').filter(function (x) { return /#eng[ .]/.test(x) && (x.indexOf('.hint') > -1 || x.indexOf('.em') > -1 || x.indexOf('.tf') > -1) && x.indexOf('@') < 0; });
     return a.length ? a.map(function (x) { return x.replace('#eng', '#engF'); }).join(',') + r.slice(i) : ''; }).join('');
+  /* футбол, стена, рыбалка: окно подсказок живёт на трибуне под полем и не закрывает игроков (#engN) */
+  if (!STRIP) css += (css.match(/[^{}]*\{[^{}]*\}/g) || []).map(function (r) { var i = r.indexOf('{'), a = r.slice(0, i).split(',').filter(function (x) { return /#eng /.test(x) && /\.(hint|em)/.test(x); });
+    return a.length ? a.map(function (x) { return x.replace('#eng', '#engN'); }).join(',') + r.slice(i) : ''; }).join('') +
+    '#engN{position:absolute;inset:0;pointer-events:none;container-type:size;--u:min(1cqw,' + (PIX ? 3.5 : 3.1) + 'cqh);--ek:' + EK + ';font-family:' + F_EN + ';color:#fff;z-index:4}' +
+    '#engN .hint.hint{width:97cqw;bottom:2cqh;padding:calc(.7*var(--u)) calc(1.2*var(--u));border-width:1px}' +
+    '#engN .hint .jn{margin-top:calc(.5*var(--u));padding-top:calc(.4*var(--u))}#engN .hint .jn p{white-space:nowrap}#engN .hint .jn p.jk{margin-top:0}' +
+    '#engN .hint .sd{bottom:calc(100% + .8*var(--hu));width:49%;display:block}#engN .hint .sl{left:0;right:auto}#engN .hint .sr{right:0;left:auto}' +
+    '#engN .hint .em{width:100%;display:flex;align-items:center;gap:calc(1.2*var(--u));padding:calc(.3*var(--u)) calc(1.2*var(--u))}#engN .hint .em .bar{flex:1;margin:0;height:calc(1.8*var(--u))}#engN .hint .em .f{font-size:calc(2.5*var(--u))}#engN .hint .em .t{font-size:calc(2.8*var(--ek)*var(--u))}' +
+    '.engon .banner{visibility:hidden}';
   var stl = document.createElement('style'); stl.textContent = css; document.head.appendChild(stl);
   if (G.vars) { var vs = ''; for (var v in G.vars) vs += '--' + v + ':' + G.vars[v] + ';'; stl.textContent += '#eng{' + vs + '}'; }
 
@@ -125,6 +134,10 @@
   } else {
     E.innerHTML = '<div class="toasts" id="engT"></div><div class="tf" id="engTop"><h4>TOP FANS</h4><div></div><div></div><div></div></div><div class="hint" id="engH"></div>';
   }
+  var NEST = null, SB = STRIP ? null : $('stand');
+  if (SB) { NEST = document.createElement('div'); NEST.id = 'engN'; SB.appendChild(NEST); }
+  /* где стоит окно подсказок, если его не двигали: на трибуне, а если трибуна скрыта — на поле */
+  function home(m) { var on = m.id === 'engH' && !!NEST && SB.clientHeight >= 60; if (m.id === 'engH' && SB) SB.classList.toggle('engon', on && !CFG.hp && CFG.hints); return on ? NEST : E; }
   host.appendChild(E); TQ = $('engT'); sync();
   /* окно подсказок = текст (.hc) + бока с шкалами: слева первая половина участников, справа остальные */
   $('engH').innerHTML = '<div class="hc"></div><div class="sd sl"></div><div class="sd sr"></div>';
@@ -202,7 +215,11 @@
   function chat(user, text) { var t = parseTeam(text); if (t >= 0) join(user, t); }
   function follow(user) { var s = teamOf(user); toast('⭐ <b>' + esc(nk(user)) + '</b> FOLLOWED!', '#ffc56b', 'big', 3200); like(user, Math.round(CFG.th * .1), s); }
   function share(user) { var s = teamOf(user); toast('🔁 <b>' + esc(nk(user)) + '</b> SHARED!', '#38e1ff', 'big', 3200); like(user, Math.round(CFG.th * .15), s); }
-  window.ENGAGE = { like: like, chat: chat, follow: follow, share: share, join: join, cfg: CFG };
+  window.ENGAGE = { like: like, chat: chat, follow: follow, share: share, join: join, cfg: CFG,
+    /* для сохранения матча (stable.js): кто в какой команде и шкалы лайков */
+    state: function () { return { fans: ST.fans, L: ST.L.slice() }; },
+    restore: function (o) { sync(); var n = N(); ST.fans = {}; for (var i = 0; i < n; i++) { ST.cnt[i] = 0; ST.L[i] = +(o.L || [])[i] || 0; }
+      for (var u in o.fans || {}) { var t = o.fans[u]; if (t >= 0 && t < n) { ST.fans[u] = t; ST.cnt[t]++; } } ST.gen = donors; ui(); } };
 
   /* ---------- отрисовка ---------- */
   function ui() {
@@ -290,14 +307,14 @@
   ].filter(function (m) { return !!$(m.id); });
   function deco(h) { h.querySelectorAll('.dn,.rz').forEach(function (x) { x.remove(); }); if (!EDIT) return; h.insertAdjacentHTML('beforeend', '<b class="dn">✔ Готово</b><b class="rz">⤡</b>'); }
   function apply1(m) {
-    var h = $(m.id); if (!h) return; var k = +CFG[m.sk] || 1, p = CFG[m.pk];
+    var h = $(m.id); if (!h) return; var k = +CFG[m.sk] || 1, p = CFG[m.pk]; if (p) home(m);
     if (p) {
       if (h.parentNode !== FL) FL.appendChild(h);
       h.style.setProperty('--u', (baseU() * k).toFixed(2) + 'px');
       h.style.width = Math.max(60, Math.min(innerWidth * .98 - 2 * m.side * baseU() * k, m.bw() * k)).toFixed(1) + 'px';
       h.style.left = p.x + '%'; h.style.top = p.y + '%'; h.style.bottom = 'auto';
     } else {
-      if (h.parentNode !== E) E.appendChild(h);
+      var hm = home(m); if (h.parentNode !== hm) hm.appendChild(h);
       h.style.removeProperty('--u'); h.style.width = h.style.left = h.style.top = h.style.bottom = '';
     }
     if (m.id === 'engH') fit(h); keepIn(m);
@@ -488,7 +505,7 @@
     $('engFb').value = Math.round((+CFG.fb || 1) * 100); $('engFbv').textContent = Math.round((+CFG.fb || 1) * 100) + '%';
   }
   $('engLk').onclick = function () { CFG.likes = !CFG.likes; save(); setUI(); ui(); };
-  $('engHn').onclick = function () { CFG.hints = !CFG.hints; save(); setUI(); hint(); };
+  $('engHn').onclick = function () { CFG.hints = !CFG.hints; save(); setUI(); hint(); applyHP(); };
   if ($('engTp')) $('engTp').onclick = function () { CFG.top = !CFG.top; save(); setUI(); LT = ''; top(); };
   $('engLg').onclick = function () { CFG.lang = { both: 'en', en: 'ru', ru: 'both' }[CFG.lang] || 'both'; save(); setUI(); hint(); };
   $('engVh').onclick = function () { CFG.voice = { mix: 'en', en: 'ru', ru: 'off', off: 'mix' }[CFG.voice] || 'mix'; save(); setUI(); };

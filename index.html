@@ -407,7 +407,7 @@ function pixEmoji(e){return emoCanvas(e).toDataURL()}
 /* ---- сцена: раскладка и заранее нарисованные слои ---- */
 function buildScene(){
  /* иконки участников теперь отдельной строкой над трассой — вся высота холста идёт на трассу */
- L=Math.max(19,Math.min(60,Math.floor((GH-35-4)/5)));
+ L=Math.max(19,Math.min(90,Math.floor((GH-35-4)/5)));
  var topH=Math.max(4,GH-35-5*L),rows=Math.max(2,Math.floor((topH-13)/6)),sky=8;
  Y.sky=sky;Y.roof=sky;Y.crowd=sky+5;Y.rows=rows;Y.ad=topH;Y.prog=topH;Y.strip=Y.prog+20;Y.track=Y.strip+6;Y.bot=Y.track+5*L;
  SW=Math.max(48,Math.min(70,Math.round(GW*.14)));LM=SX+SW+2;RM=3;RUN=GW-LM-RM;buildLabels();KM=(RUN-CL-6)/100;
@@ -899,9 +899,7 @@ function ttGift(d){
  var f=ttFind(name,id);if(!f)return;
  /* комбо: начисляем только прирост repeatCount, чтобы не считать дважды */
  var delta=cnt;
- if(type===1||type==null){var key=(u.uniqueId||user)+'|'+(d.groupId||'')+'|'+rk,prev=TT.streak[key],now=Date.now();
-  if(prev&&cnt>prev.c)delta=cnt-prev.c;else if(prev&&cnt===prev.c&&now-prev.t<4000)delta=0;
-  TT.streak[key]={c:cnt,t:now};if(end)setTimeout(function(){delete TT.streak[key]},4000)}
+ if(type===1||type==null)delta=ttDelta(TT.streak,(u.uniqueId||user)+'|'+(d.groupId||'')+'|'+rk,d.groupId,cnt,end);
  var g=GIFTS[f[0]][f[1]];for(var k=0;k<delta;k++)gift(String(user),f[0],g.p,g.n);
 }
 function ttMsg(raw){var m;try{m=JSON.parse(raw)}catch(e){return}
@@ -1111,6 +1109,7 @@ window.ENGAGE_GAME={id:'race',mode:'strip',style:'pix',
   big:['🏆 BIG GIFT = FASTER CAR','🏆 ДОРОЖЕ ПОДАРОК = БЫСТРЕЕ МАШИНА'],bigSay:['Bigger gifts make your car go faster.','Чем дороже подарок, тем быстрее едет машина.']}};
 </script>
 <script src="/engage.js"></script>
+<script src="/stable.js"></script>
 <script>window.MUSIC_GAME={id:'race',main:'8bit-bossa',tense:'eye-of-the-storm',win:'win-nes'};</script>
 <script src="/music.js"></script>
 </body>

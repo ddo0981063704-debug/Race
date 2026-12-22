@@ -403,17 +403,13 @@ function lite(h,f){return toHex(mix(h,'#ffffff',f))}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
 /* вместо ленты дарителей — счётчик зрителей эфира. Служебные сообщения показываются на 3 секунды и пропадают */
-var VW={real:0,target:200+Math.floor(Math.random()*41),shown:0,msgT:null};
-function vwRender(){var f=document.getElementById('feed');if(!f||VW.msgT)return;var n=Math.max(VW.real,Math.round(VW.target));
+var VW={real:null,shown:'',msgT:null};
+function vwRender(){var f=document.getElementById('feed');if(!f||VW.msgT)return;var n=VW.real==null?'—':VW.real; /* только настоящие зрители; до подключения к эфиру — прочерк */
  if(!f.querySelector('.vw'))f.innerHTML='<div class="vw"><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.3" fill="currentColor"/></svg><b id="vwn"></b></div>';
  var b=document.getElementById('vwn');if(VW.shown!==n){b.classList.remove('up','dn');void b.offsetWidth;b.classList.add(n>VW.shown?'up':'dn');VW.shown=n;b.textContent=n.toLocaleString('ru-RU')}}
-/* боты: случайно «заходят» и «выходят», онлайн держится в пределах 200–240 и не падает ниже 200;
-   настоящие зрители из эфира растворяются в них — показываем большее из двух */
-function vwTick(){var d=Math.round((Math.random()-.5)*6+(220-VW.target)*.06);if(Math.random()<.12)d+=Math.random()<.5?-5:5;
- VW.target=Math.max(200,Math.min(240,VW.target+d));vwRender();setTimeout(vwTick,1100+Math.random()*2600)}
-function vwReal(n){n=+n||0;if(n>=0){VW.real=n;vwRender()}}
+function vwReal(n){n=+n;if(n>=0){VW.real=n;vwRender()}}
 function feed(h){var f=document.getElementById('feed');if(!f)return;clearTimeout(VW.msgT);f.innerHTML='<div>'+h+'</div>';
- VW.msgT=setTimeout(function(){VW.msgT=null;f.innerHTML='';VW.shown=0;vwRender()},3000)}
+ VW.msgT=setTimeout(function(){VW.msgT=null;f.innerHTML='';VW.shown='';vwRender()},3000)}
 
 /* пиксельный шрифт 3×5 */
 var FONT={A:'010101111101101',B:'110101110101110',C:'011100100100011',D:'110101101101110',E:'111100110100111',F:'111100110100100',G:'011100101101011',H:'101101111101101',I:'111010010010111',J:'001001001101010',K:'101101110101101',L:'100100100100111',M:'101111111101101',N:'110101101101101',O:'010101101101010',P:'110101110100100',Q:'010101101110011',R:'110101110101101',S:'011100010001110',T:'111010010010010',U:'101101101101111',V:'101101101101010',W:'101101111111101',X:'101101010101101',Y:'101101010010010',Z:'111001010100111',
@@ -707,7 +703,7 @@ function resetRound(){
  setGoal();pts=[0,0];shown=[0,0];balls=[0,0];dispF=[0,0];TM.left=TM.dur;TM.run=false;BAR.f=.5;winShow=false;document.getElementById('whd').style.display='none';document.getElementById('whd2').style.display='none';over=false;winner=-1;finishing=null;
  SD=[newSide(),newSide()];helpers=[];flights=[];pops=[];sparks=[];PILE=[[],[]];PDEF=[[],[]];PDIRTY=[true,true];FL=[];BOLTS=[];KFL=0;bins=[{o:0,v:0},{o:0,v:0}];hit=[0,0];hype=0;winP=-1;
  if(typeof AU!=='undefined')AU.mode='race';
- if(!VW.msgT){document.getElementById('feed').innerHTML='';VW.shown=0;vwRender()}
+ if(!VW.msgT){document.getElementById('feed').innerHTML='';VW.shown='';vwRender()}
  document.getElementById('ov').classList.remove('show');
 }
 /* Главная функция: сюда приходит каждый подарок.
@@ -1129,7 +1125,7 @@ function drawWin(t,dt){
 
 /* ================= КНОПКИ ================= */
 function build(){
- initGfx();vwRender();setTimeout(vwTick,1500);
+ initGfx();vwRender();
  var g=document.getElementById('gifts');g.innerHTML='';
  CARS.forEach(function(o,i){
   var d=document.createElement('div');d.className='row';d.style.borderLeftColor=o.c;d.style.borderRightColor=o.c;
@@ -1260,9 +1256,7 @@ function ttGift(d){
  var f=ttFind(name,id);if(!f)return;
  /* комбо: начисляем только прирост repeatCount, чтобы не считать дважды */
  var delta=cnt;
- if(type===1||type==null){var key=(u.uniqueId||user)+'|'+(d.groupId||'')+'|'+rk,prev=TT.streak[key],now=Date.now();
-  if(prev&&cnt>prev.c)delta=cnt-prev.c;else if(prev&&cnt===prev.c&&now-prev.t<4000)delta=0;
-  TT.streak[key]={c:cnt,t:now};if(end)setTimeout(function(){delete TT.streak[key]},4000)}
+ if(type===1||type==null)delta=ttDelta(TT.streak,(u.uniqueId||user)+'|'+(d.groupId||'')+'|'+rk,d.groupId,cnt,end);
  if(delta>0)gift(String(user),f[0],f[1],delta);
 }
 function ttMsg(raw){var m;try{m=JSON.parse(raw)}catch(e){return}
@@ -1616,6 +1610,7 @@ window.ENGAGE_GAME={id:'ball',mode:'field',style:'pix',
  hints:{gift:["🎁 GIFT = KICK A BALL", "🎁 ПОДАРОК = УДАР МЯЧОМ"],giftSay:["Send a gift, and your player kicks a ball.", "Отправь подарок, и твой игрок ударит по мячу."],big:["🏆 BIG GIFT = MORE POINTS", "🏆 ДОРОЖЕ ПОДАРОК = БОЛЬШЕ ОЧКОВ"],bigSay:["Bigger gifts mean bigger balls and more points.", "Чем дороже подарок, тем больше мяч и больше очков."]}};
 </script>
 <script src="/engage.js"></script>
+<script src="/stable.js"></script>
 <script>window.MUSIC_GAME={id:'ball',main:'8bit-bossa',tense:'eye-of-the-storm',win:'win-nes'};</script>
 <script src="/music.js"></script>
 </body>

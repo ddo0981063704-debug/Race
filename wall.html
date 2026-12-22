@@ -380,17 +380,13 @@ function lite(h,f){return toHex(mix(h,'#ffffff',f))}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function pick(a){return a[Math.floor(Math.random()*a.length)]}
 /* вместо ленты дарителей — счётчик зрителей эфира. Служебные сообщения показываются на 3 секунды и пропадают */
-var VW={real:0,target:200+Math.floor(Math.random()*41),shown:0,msgT:null};
-function vwRender(){var f=document.getElementById('feed');if(!f||VW.msgT)return;var n=Math.max(VW.real,Math.round(VW.target));
+var VW={real:null,shown:'',msgT:null};
+function vwRender(){var f=document.getElementById('feed');if(!f||VW.msgT)return;var n=VW.real==null?'—':VW.real; /* только настоящие зрители; до подключения к эфиру — прочерк */
  if(!f.querySelector('.vw'))f.innerHTML='<div class="vw"><svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="12" cy="12" r="3.3" fill="currentColor"/></svg><b id="vwn"></b></div>';
  var b=document.getElementById('vwn');if(VW.shown!==n){b.classList.remove('up','dn');void b.offsetWidth;b.classList.add(n>VW.shown?'up':'dn');VW.shown=n;b.textContent=n.toLocaleString('ru-RU')}}
-/* боты: случайно «заходят» и «выходят», онлайн держится в пределах 200–240 и не падает ниже 200;
-   настоящие зрители из эфира растворяются в них — показываем большее из двух */
-function vwTick(){var d=Math.round((Math.random()-.5)*6+(220-VW.target)*.06);if(Math.random()<.12)d+=Math.random()<.5?-5:5;
- VW.target=Math.max(200,Math.min(240,VW.target+d));vwRender();setTimeout(vwTick,1100+Math.random()*2600)}
-function vwReal(n){n=+n||0;if(n>=0){VW.real=n;vwRender()}}
+function vwReal(n){n=+n;if(n>=0){VW.real=n;vwRender()}}
 function feed(h){var f=document.getElementById('feed');if(!f)return;clearTimeout(VW.msgT);f.innerHTML='<div>'+h+'</div>';
- VW.msgT=setTimeout(function(){VW.msgT=null;f.innerHTML='';VW.shown=0;vwRender()},3000)}
+ VW.msgT=setTimeout(function(){VW.msgT=null;f.innerHTML='';VW.shown='';vwRender()},3000)}
 /* ================= ГЛАДКАЯ ГРАФИКА: «ЗАКАТ В ТРОПИЧЕСКОМ ГОРОДЕ» =================
    Всё рисуется вектором в «логических» единицах поля; холсты создаются в полном разрешении экрана. */
 var FNT='Oswald, "Arial Narrow", Impact, sans-serif',FNT_UI='Montserrat, system-ui, -apple-system, sans-serif';
@@ -800,7 +796,7 @@ function resetRound(){
   if(!P||P.out||P.fly){P=PL[i]=newPl();if(GW){P.x=DIR[i]>0?-24*KP:GW+24*KP;P.enter=true;P.lean=0}}
   else{P.enter=!!GW;P.sh=0;P.lean=0;P.sv=null;P.kb=null}}
  if(typeof AU!=='undefined')AU.mode='race';
- if(!VW.msgT){document.getElementById('feed').innerHTML='';VW.shown=0;vwRender()}
+ if(!VW.msgT){document.getElementById('feed').innerHTML='';VW.shown='';vwRender()}
  document.getElementById('ov').classList.remove('show');
 }
 /* Главная функция: сюда приходит каждый подарок.
@@ -1200,7 +1196,7 @@ function drawWin(t,dt){
 
 /* ================= КНОПКИ ================= */
 function build(){
- initGfx();vwRender();setTimeout(vwTick,1500);
+ initGfx();vwRender();
  var g=document.getElementById('gifts');g.innerHTML='';
  CARS.forEach(function(o,i){
   var d=document.createElement('div');d.className='row';d.style.borderLeftColor=o.c;d.style.borderRightColor=o.c;
@@ -1331,9 +1327,7 @@ function ttGift(d){
  var f=ttFind(name,id);if(!f)return;
  /* комбо: начисляем только прирост repeatCount, чтобы не считать дважды */
  var delta=cnt;
- if(type===1||type==null){var key=(u.uniqueId||user)+'|'+(d.groupId||'')+'|'+rk,prev=TT.streak[key],now=Date.now();
-  if(prev&&cnt>prev.c)delta=cnt-prev.c;else if(prev&&cnt===prev.c&&now-prev.t<4000)delta=0;
-  TT.streak[key]={c:cnt,t:now};if(end)setTimeout(function(){delete TT.streak[key]},4000)}
+ if(type===1||type==null)delta=ttDelta(TT.streak,(u.uniqueId||user)+'|'+(d.groupId||'')+'|'+rk,d.groupId,cnt,end);
  if(delta>0)gift(String(user),f[0],f[1],delta);
 }
 function ttMsg(raw){var m;try{m=JSON.parse(raw)}catch(e){return}
@@ -1687,6 +1681,7 @@ window.ENGAGE_GAME={id:'wall',mode:'field',style:'gta',
  hints:{gift:["🎁 GIFT = PUSH THE WALL", "🎁 ПОДАРОК = ТОЛКНИ СТЕНУ"],giftSay:["Send a gift, and your player pushes the wall.", "Отправь подарок, и твой игрок толкнёт стену."],big:["🏆 BIG GIFT = STRONGER PUSH", "🏆 ДОРОЖЕ ПОДАРОК = СИЛЬНЕЕ ТОЛЧОК"],bigSay:["Bigger gifts push the wall harder.", "Чем дороже подарок, тем сильнее толчок."]}};
 </script>
 <script src="/engage.js"></script>
+<script src="/stable.js"></script>
 <script>window.MUSIC_GAME={id:'wall',main:'insistent',tense:'eye-of-the-storm',win:'win-sax'};</script>
 <script src="/music.js"></script>
 </body>

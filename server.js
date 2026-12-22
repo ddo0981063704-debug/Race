@@ -171,7 +171,7 @@ function serve(req, res, file, type, cache) {
   });
 }
 // прогреваем кэш сразу при запуске, чтобы первое открытие игры было быстрым
-[MENU, GAME, BALL, GTA, WALL, RACEGTA, FISH, path.join(__dirname, 'commentator.js'), path.join(__dirname, 'engage.js'), path.join(__dirname, 'music.js')].forEach((f) => load(f, () => {}));
+[MENU, GAME, BALL, GTA, WALL, RACEGTA, FISH, path.join(__dirname, 'commentator.js'), path.join(__dirname, 'engage.js'), path.join(__dirname, 'stable.js'), path.join(__dirname, 'music.js')].forEach((f) => load(f, () => {}));
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
@@ -204,6 +204,7 @@ const server = http.createServer((req, res) => {
   // музыка без авторских прав (CC0): /music/имя.mp3 — кэшируется телефоном на неделю
   if (/^\/music\/[a-z0-9-]+\.mp3$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'audio/mpeg', 'public, max-age=604800');
   if (url.pathname === '/engage.js') return serve(req, res, path.join(__dirname, 'engage.js'), 'application/javascript; charset=utf-8');
+  if (url.pathname === '/stable.js') return serve(req, res, path.join(__dirname, 'stable.js'), 'application/javascript; charset=utf-8');
   const page = PAGES[url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/'];
   if (page) return serve(req, res, page, 'text/html; charset=utf-8');
   res.writeHead(404); res.end('not found');
