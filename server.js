@@ -198,6 +198,8 @@ const server = http.createServer((req, res) => {
   }
   const STATIC = { '/manifest.webmanifest': 'application/manifest+json', '/icon-180.png': 'image/png', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png',
     '/ball.webmanifest': 'application/manifest+json', '/ball-180.png': 'image/png', '/ball-192.png': 'image/png', '/ball-512.png': 'image/png' };
+  // спрайты машин для /race
+  if (url.pathname === '/race_arcade_cars_spritesheet.png') return serve(req, res, path.join(__dirname, 'race_arcade_cars_spritesheet.png'), 'image/png', 'public, max-age=604800');
   if (STATIC[url.pathname]) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), STATIC[url.pathname], 'public, max-age=86400');
   if (url.pathname === '/commentator.js') return serve(req, res, path.join(__dirname, 'commentator.js'), 'application/javascript; charset=utf-8');
   if (url.pathname === '/music.js') return serve(req, res, path.join(__dirname, 'music.js'), 'application/javascript; charset=utf-8');
