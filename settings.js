@@ -64,6 +64,13 @@
       bar.querySelectorAll('button').forEach(function (b) { var on = b.dataset.t === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
       box.scrollTop = 0; box.parentNode.scrollTop = 0; if (sv) try { localStorage.setItem(KEY, id); } catch (e) {}
     }
+    /* гонки: бегунок размера иконок заканчивается там, где иконки уже занимают весь ряд */
+    var ic = document.getElementById('icons'), r = document.getElementById('icr');
+    if (G.mode === 'strip' && ic && r) {
+      var lim = function () { var n = ic.querySelectorAll('.ic').length || 5, w = Math.min(innerWidth, 1100); ic.style.setProperty('--n', n);
+        r.max = Math.ceil((Math.min((w - 38 - (n - 1) * w * .03) / n, innerWidth * .36) + (PIX ? 24 : 18)) / 4) * 4; };
+      lim(); window.addEventListener('resize', lim);
+    }
     var last = 'game'; try { last = localStorage.getItem(KEY) || 'game'; } catch (e) {} show(last);
   }
   if (document.readyState === 'complete') run(); else window.addEventListener('load', run);

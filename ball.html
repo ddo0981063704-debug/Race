@@ -253,6 +253,9 @@ html.app #fsb{display:none}
 #gifts .row:nth-child(2){border-left:0;padding-left:0;border-right:6px solid #555;padding-right:6px;border-right-color:inherit}
 #gifts button{min-width:0;padding:5px 1px 6px}
 #gifts button img:not(.bl){width:min(34px,72%);height:auto;aspect-ratio:1}
+/* иконки сверху всегда 1:1: ширина и высота берутся из одного размера */
+.icons .ic{width:var(--icw);height:var(--icw);min-width:0;max-width:none;aspect-ratio:auto;flex:none}
+.icons .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 <script src="/commentator.js"></script>
 </head>

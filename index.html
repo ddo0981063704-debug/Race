@@ -169,6 +169,11 @@ html.app #fsb{display:none}
 .chip.ok{color:var(--gold);border-color:#5e4a00}
 @media(max-width:420px){h1{font-size:10px}h1 small{font-size:7px}.wbig{font-size:18px}}
 @media(prefers-reduced-motion:reduce){#cup,.wbig,#t1 tr:first-child td,#again{animation:none}}
+/* гонка: размер ограничен тем, что все иконки должны поместиться в ряд; панель не растёт впустую */
+.icons{--n:5;--iw:min(100vw,1100px);--icmax:calc((var(--iw) - 38px - (var(--n) - 1)*var(--iw)*.03)/var(--n));--icw:max(12px,min(calc(var(--ich,64px) - 24px),var(--icmax),36vw));height:min(var(--ich,64px),calc(min(var(--icmax),36vw) + 24px))}
+/* иконки сверху всегда 1:1: ширина и высота берутся из одного размера */
+.icons .ic{width:var(--icw);font-size:calc(var(--icw)*.55);height:var(--icw);min-width:0;max-width:none;aspect-ratio:auto;flex:none}
+.icons .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 <script src="/commentator.js"></script>
 </head>
