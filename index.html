@@ -407,7 +407,7 @@ function pixEmoji(e){return emoCanvas(e).toDataURL()}
 /* ---- сцена: раскладка и заранее нарисованные слои ---- */
 function buildScene(){
  /* иконки участников теперь отдельной строкой над трассой — вся высота холста идёт на трассу */
- L=Math.max(19,Math.min(90,Math.floor((GH-35-4)/5)));
+ L=Math.max(19,Math.min(document.documentElement.classList.contains('gh')?90:60,Math.floor((GH-35-4)/5)));
  var topH=Math.max(4,GH-35-5*L),rows=Math.max(2,Math.floor((topH-13)/6)),sky=8;
  Y.sky=sky;Y.roof=sky;Y.crowd=sky+5;Y.rows=rows;Y.ad=topH;Y.prog=topH;Y.strip=Y.prog+20;Y.track=Y.strip+6;Y.bot=Y.track+5*L;
  SW=Math.max(48,Math.min(70,Math.round(GW*.14)));LM=SX+SW+2;RM=3;RUN=GW-LM-RM;buildLabels();KM=(RUN-CL-6)/100;

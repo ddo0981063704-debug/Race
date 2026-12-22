@@ -136,8 +136,8 @@
   }
   var NEST = null, SB = STRIP ? null : $('stand');
   if (SB) { NEST = document.createElement('div'); NEST.id = 'engN'; SB.appendChild(NEST); }
-  /* где стоит окно подсказок, если его не двигали: на трибуне, а если трибуна скрыта — на поле */
-  function home(m) { var on = m.id === 'engH' && !!NEST && SB.clientHeight >= 60; if (m.id === 'engH' && SB) SB.classList.toggle('engon', on && !CFG.hp && CFG.hints); return on ? NEST : E; }
+  /* где стоит окно подсказок, если его не двигали: на поле (по умолчанию) или на трибуне под полем — выбирается в настройках */
+  function home(m) { var on = m.id === 'engH' && !!NEST && CFG.under === true && SB.clientHeight >= 60; if (m.id === 'engH' && SB) SB.classList.toggle('engon', on && !CFG.hp && CFG.hints); return on ? NEST : E; }
   host.appendChild(E); TQ = $('engT'); sync();
   /* окно подсказок = текст (.hc) + бока с шкалами: слева первая половина участников, справа остальные */
   $('engH').innerHTML = '<div class="hc"></div><div class="sd sl"></div><div class="sd sr"></div>';
@@ -469,7 +469,7 @@
     '<div class="row trow"><button id="engLk"></button><button id="engHn"></button>' + (STRIP ? '' : '<button id="engTp"></button>') + '<button id="engLg"></button></div>' +
     '<label>Окна на экране: подсказки' + (STRIP ? '' : ' и TOP FANS') + '</label>' +
     '<p class="hint">Нажми «✋ Двигать окна» — настройки закроются, окно подсказок' + (STRIP ? '' : ' и TOP FANS') + ' обведутся зелёным пунктиром. Тяни окно пальцем в любое место экрана; размер — зелёный кружок ⤡ в углу или щипок двумя пальцами. Потом нажми «✔ Готово». Место и размер запоминаются для этой игры.</p>' +
-    '<div class="row trow"><button id="engMv">✋ Двигать окна</button><button id="engMr">↺ Вернуть на место</button></div>' +
+    '<div class="row trow"><button id="engMv">✋ Двигать окна</button><button id="engMr">↺ Вернуть на место</button></div>' + (STRIP ? '' : '<div class="row trow"><button id="engUn"></button></div>') +
     '<label>Размер текста: верхняя подсказка</label>' +
     '<div class="row trow"><input type="range" id="engFa" min="50" max="250" step="5" class="rng"><span class="tst" id="engFav"></span></div>' +
     '<label>Размер текста: нижняя подсказка (как вступить в команду)</label>' +
@@ -500,6 +500,7 @@
     $('engLg').textContent = '🌐 Язык подсказок: ' + ({ both: 'EN + RU', en: 'только EN', ru: 'только RU' })[CFG.lang];
     $('engVh').textContent = '🗣 Подсказки голосом: ' + ({ mix: 'EN + RU по очереди', en: 'только EN', ru: 'только RU', off: 'выкл' })[CFG.voice];
     $('engVi').textContent = '⏱ Пауза перед подсказкой: ' + CFG.vint + ' с';
+    if ($('engUn')) $('engUn').textContent = '📍 Подсказки стоят: ' + (CFG.under === true ? 'под полем' : 'на поле');
     $('engTh').value = CFG.th; $('engThv').textContent = CFG.th + ' ❤';
     $('engFa').value = Math.round((+CFG.fa || 1) * 100); $('engFav').textContent = Math.round((+CFG.fa || 1) * 100) + '%';
     $('engFb').value = Math.round((+CFG.fb || 1) * 100); $('engFbv').textContent = Math.round((+CFG.fb || 1) * 100) + '%';
@@ -513,6 +514,7 @@
   $('engMv').onclick = function () { if (!CFG.hints) { CFG.hints = true; save(); setUI(); }
     var t = $('tov'); if (t) t.classList.remove('show'); hint(); setTimeout(function () { setEdit(true); }, 350); };
   $('engMr').onclick = function () { CFG.hp = CFG.tp = null; CFG.hs = CFG.ts = 1; save(); applyHP(); };
+  if ($('engUn')) $('engUn').onclick = function () { CFG.under = CFG.under !== true; CFG.hp = null; CFG.hs = 1; save(); setUI(); applyHP(); };
   $('engFa').oninput = function () { CFG.fa = +this.value / 100; save(); setUI(); applyF(); };
   $('engFb').oninput = function () { CFG.fb = +this.value / 100; save(); setUI(); applyF(); };
   $('engTh').oninput = function () { CFG.th = +this.value; save(); setUI(); ui(); };

@@ -79,16 +79,15 @@ function ttDelta(S, key, group, cnt, end) {
 
   /* ---------- кнопки подарков ---------- */
   var st = document.createElement('style');
-  st.textContent = 'html.gc .track,html.gh .track{flex:1 1 0!important;height:auto!important}html.gc .grid,html.gh .grid{flex:none!important}' +
-    'html.gc #gifts{gap:4px 10px!important;margin-bottom:5px}html.gc #gifts button{flex-direction:row;min-height:32px;padding:2px 3px;gap:5px;border-radius:' + (G.style === 'pix' ? '0' : '9px') + '}' +
+  st.textContent = 'html.gc #gifts{gap:4px 10px!important;margin-bottom:5px}html.gc #gifts button{flex-direction:row;min-height:32px;padding:2px 3px;gap:5px;border-radius:' + (G.style === 'pix' ? '0' : '9px') + '}' +
     'html.gc #gifts button img:not(.bl){width:22px;height:22px}html.gc #gifts button img.bl{display:none}' +
     'html.gc #gifts .row .gicon{width:32px;height:32px;font-size:14px}' +
     'html.gh body:not(.editimg) #gifts{display:none}' +
     '#stGm button.on{--b:#1f8b5c;--l:#3cff9a;--d:#0b3d26;background:#1f8b5c}';
   document.head.appendChild(st);
-  var MODE = get('gm_' + G.id) || (BATTLE ? 'full' : 'compact');
+  var MODE = get('gmode_' + G.id) || 'full';
   function mode(m, sv) {
-    MODE = m; var c = document.documentElement.classList; c.toggle('gc', m === 'compact'); c.toggle('gh', m === 'hidden'); if (sv) put('gm_' + G.id, m);
+    MODE = m; var c = document.documentElement.classList; c.toggle('gc', m === 'compact'); c.toggle('gh', m === 'hidden'); if (sv) put('gmode_' + G.id, m);
     document.querySelectorAll('#stGm button').forEach(function (b) { b.classList.toggle('on', b.dataset.m === m); });
     setTimeout(function () { try { resize(); if (typeof buildStand2 === 'function') buildStand2(); } catch (e) {} window.dispatchEvent(new Event('resize')); }, 40);
   }
