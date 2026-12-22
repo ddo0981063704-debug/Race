@@ -267,6 +267,15 @@ html.app #fsb{display:none}
 #stadiumV5Choices button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #stadiumV5Status{margin:4px 0 8px;color:#b5bfd2}
 </style>
+<style>
+#basketV7Choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0}
+#basketV7Choices button{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:4px;min-width:0;background:#121a2e;color:#dce7f7;border:1px solid #58617a;border-radius:5px;font:inherit;cursor:pointer}
+#basketV7Choices button img{width:100%;aspect-ratio:140/66;object-fit:contain;image-rendering:pixelated;border-radius:2px}
+#basketV7Choices button span{font-size:10px;text-align:center;padding:3px 0;line-height:1.3}
+#basketV7Choices button.basket-v7-selected{color:#ffe28a;border-color:#ffd354;box-shadow:0 0 0 1px #ffd354;background:#27242b}
+#basketV7Choices button:focus-visible{outline:2px solid white;outline-offset:2px}
+#basketV7Status{margin:4px 0 8px;color:#b5bfd2}
+</style>
 </head>
 <body>
 
@@ -337,6 +346,9 @@ html.app #fsb{display:none}
   <h3>🧍 Размер людей</h3>
   <p class="hint">Футболисты и подающие мяч. Мячи растут вместе с ними. Поле не меняется.</p>
   <div class="row trow"><input type="range" id="plr" min="50" max="250" step="10" class="rng"><span class="tst" id="plv"></span></div>
+  <h3>🗑 Стиль корзин</h3>
+  <div id="basketV7Choices" role="group" aria-label="Стиль корзин"><button type="button" data-basket-v7="auto" aria-pressed="false"><img alt=""><span>Авто · по стадиону</span></button><button type="button" data-basket-v7="pro" aria-pressed="false"><img alt=""><span>Pro Mesh</span></button><button type="button" data-basket-v7="neon" aria-pressed="false"><img alt=""><span>Neon Core</span></button><button type="button" data-basket-v7="grand" aria-pressed="false"><img alt=""><span>Grand Cup</span></button></div>
+  <p class="hint" id="basketV7Status" role="status"></p>
   <h3>🗑 Размер корзин</h3>
   <div class="row trow"><input type="range" id="bskr" min="50" max="250" step="10" class="rng"><span class="tst" id="bskv"></span></div>
   <h3>📣 Размер трибуны с плакатом</h3>
@@ -1234,14 +1246,172 @@ function pilePlace(j,e,anim,delay){var P=PILE[j],r=PD[e.t]/2,fl=BHH-3*kb,hwF=Mat
 function pileAdd(j,t,anim,delay){var e={t:t,a:Math.floor(Math.random()*6)};PDEF[j].push(e);pilePlace(j,e,anim,delay)}
 function pileStep(dt){for(var j=0;j<2;j++)PILE[j].forEach(function(b){if(b.st)return;if(b.d>0){b.d-=dt;return}
  b.vy+=420*KB*dt;b.cy+=b.vy*dt;if(b.cy>=b.y){b.cy=b.y;if(b.bn<2&&b.vy>30*KB){b.vy=-b.vy*.3;b.bn++}else{b.vy=0;b.bn=2;b.st=true;PDIRTY[j]=true}}})}
+/* FOOTBALL_BASKET_V7_BEGIN */
+/* Three native-resolution collector skins; geometry and all score/physics state stay in the engine. */
+var FootballBasketV7=(function(){
+ 'use strict';
+ var key='ballBasketV7',keys=['auto','pro','neon','grand'],names={auto:'Авто',pro:'Pro Mesh',neon:'Neon Core',grand:'Grand Cup'};
+ var selected='auto',uiLast='',lastAuto='',artCache={},scoreCache={},count=0,scoreCount=0,started=false;
+ try{var old=localStorage.getItem(key);if(keys.indexOf(old)>=0)selected=old}catch(e){}
+ function sel(){return selected}
+ function stadiumStyle(){
+  var stadium=typeof FootballStadiumV5!=='undefined'&&(FootballStadiumV5.active()||FootballStadiumV5.selected());
+  return stadium==='grand'?'grand':stadium==='night'?'pro':'neon'
+ }
+ function effective(){return selected==='auto'?stadiumStyle():selected}
+ function syncUI(){
+  var autoStyle=stadiumStyle(),style=effective(),tag=selected+'|'+style+'|'+autoStyle;if(tag===uiLast)return;uiLast=tag;
+  var root=document.getElementById('basketV7Choices');
+  if(root)keys.forEach(function(k){var b=root.querySelector('[data-basket-v7="'+k+'"]');if(b){b.setAttribute('aria-pressed',String(k===selected));b.classList.toggle('basket-v7-selected',k===selected)}});
+  if(root&&lastAuto!==autoStyle){var b=root.querySelector('[data-basket-v7="auto"]'),im=b&&b.querySelector('img');if(im)im.src=preview(autoStyle).toDataURL('image/png');lastAuto=autoStyle}
+  var st=document.getElementById('basketV7Status');if(st)st.textContent=selected==='auto'?'Стадион → '+names[style]:names[style]
+ }
+ function choose(k){if(keys.indexOf(k)<0)return false;selected=k;try{localStorage.setItem(key,k)}catch(e){}syncUI();return true}
+ function color(style,team){
+  var red=team===0;
+  var main=red?'#d92d46':'#246bd7',dark=red?'#851a2d':'#163d87',bright=red?'#ff9aa6':'#9ad8ff';
+  if(style==='neon')return {base:'#101726',metal:'#38465d',hi:'#8093aa',dark:'#070c17',team:red?'#f83154':'#1aafff',teamD:red?'#70142e':'#0d416f',glow:red?'#ff8eab':'#a4f3ff',hot:red?'#fff0f4':'#edfdff',mesh:'#758ca6',score:'#0a1122',cable:'#61758c'};
+  if(style==='grand')return {base:'#704019',metal:'#ce8d30',hi:'#ffe593',dark:'#3e2318',team:red?'#a42b35':'#244fa2',teamD:red?'#631824':'#1a356e',glow:'#ffce69',hot:'#fff4b7',mesh:'#e0b76e',score:'#1e1721',cable:'#d5a34e'};
+  return {base:'#303c50',metal:'#8596ac',hi:'#dce8f5',dark:'#1a2332',team:main,teamD:dark,glow:bright,hot:'#fbfcff',mesh:'#abbfd0',score:'#121b2a',cable:'#a5b4c4'}
+ }
+ function R(g,x,y,w,h,c){if(w<=0||h<=0)return;g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)))}
+ function line(g,x0,y0,x1,y1,c,w){w=Math.max(1,Math.round(w||1));var dx=x1-x0,dy=y1-y0,n=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))));for(var i=0;i<=n;i++)R(g,x0+dx*i/n-(w-1)/2,y0+dy*i/n-(w-1)/2,w,w,c)}
+ function borderPath(g,cx,top,h,hw){g.beginPath();g.moveTo(cx-hw[0],top);g.lineTo(cx+hw[0],top);g.lineTo(cx+hw[h-1],top+h);g.lineTo(cx-hw[h-1],top+h);g.closePath()}
+ function band(g,cx,top,h,hw,row,n,c){for(var y=Math.max(0,row|0);y<Math.min(h,row+n);y++)R(g,cx-hw[y],top+y,hw[y]*2,1,c)}
+ function back(g,cx,top,w,h,hw,k,team,style){
+  var p=color(style,team);
+  g.save();borderPath(g,cx,top,h,hw);g.globalAlpha=.11;g.fillStyle=p.dark;g.fill();g.restore();
+  // Only a faint rear frame. Deposited balls are composited AFTER this layer.
+  g.save();g.globalAlpha=.6;line(g,cx-hw[0]+1,top,cx+hw[0]-1,top,p.metal,1);g.restore()
+ }
+ function mesh(g,cx,top,w,h,hw,k,style,p){
+  var left=cx-hw[0],right=cx+hw[0],cell=Math.max(4,Math.round(w/5.3)),lw=Math.max(.65,k*.42);
+  g.save();borderPath(g,cx,top,h,hw);g.clip();g.strokeStyle=p.mesh;g.lineWidth=lw;g.globalAlpha=style==='grand'?.61:.46;g.lineJoin='round';g.lineCap='round';
+  g.beginPath();
+  if(style==='neon'){
+   // Open hexagonal metal net; stroke once to keep it light and airy.
+   var a=cell*.52,b=a*.866;
+   for(var j=-1;j<=Math.ceil(h/(b*2))+1;j++)for(var i=-1;i<=Math.ceil(w/(a*3))+1;i++){
+    var x=left+i*a*3+(j%2)*1.5*a,y=top+j*b;
+    // Three unique edges per cell in a flat-top honeycomb.
+    g.moveTo(x+a,y);g.lineTo(x+a*.5,y+b);g.lineTo(x-a*.5,y+b);g.lineTo(x-a,y)
+   }
+  }else if(style==='grand'){
+   for(var q=1;q<6;q++){var xx=left+q*w/6;g.moveTo(xx,top);g.lineTo(cx+(xx-cx)*hw[h-1]/hw[0],top+h)}
+   var mid=top+h*.39,amp=h*.125;
+   g.moveTo(left,mid);for(var e=1;e<=6;e++)g.lineTo(left+e*w/6,mid+(e%2?-amp:amp))
+  }else{
+   for(var v=left-h;v<right+h;v+=cell){g.moveTo(v,top);g.lineTo(v+h,top+h);g.moveTo(v,top);g.lineTo(v-h,top+h)}
+  }
+  g.stroke();g.restore()
+ }
+ function front(g,cx,top,w,h,hw,k,team,style){
+  var p=color(style,team),rail=Math.max(1,Math.round(k*1.5)),rim=Math.max(2,2*k),base=Math.max(2,3*k);
+  mesh(g,cx,top,w,h,hw,k,style,p);
+  // Side rails follow the EXACT current rounded wall positions (HW).
+  for(var y=0;y<h;y++){
+   var a=cx-hw[y],b=cx+hw[y],yy=top+y,upper=y<h*.43;
+   R(g,a-1,yy,1,1,p.dark);R(g,b,yy,1,1,p.dark);
+   R(g,a,yy,rail,1,p.metal);R(g,b-rail,yy,rail,1,p.metal);
+   if(style==='neon'){
+    R(g,a,yy,rail,1,p.teamD);R(g,b-rail,yy,rail,1,p.teamD);
+    var tube=Math.max(1,k>>1);R(g,a+Math.max(0,rail-tube),yy,tube,1,p.team);R(g,b-rail,yy,tube,1,p.team);
+    if(k>=2){R(g,a+rail-1,yy,1,1,p.glow);R(g,b-rail,yy,1,1,p.glow)}
+   }else if(style==='grand'){
+    R(g,a,yy,1,1,p.base);R(g,b-1,yy,1,1,p.base);if(k>=2){R(g,a+1,yy,1,1,p.hi);R(g,b-rail,yy,1,1,p.glow)}
+   }else if(upper){
+    R(g,a,yy,rail,1,p.team);R(g,b-rail,yy,rail,1,p.teamD);
+    if(k>=2&&Math.floor((y+k)/k)%5===0){R(g,a,yy,rail,1,p.hot);R(g,b-rail,yy,rail,1,p.hot)}
+   }else if(k>=2){R(g,a,yy,1,1,p.hi);R(g,b-rail,yy,1,1,p.hi);R(g,b-1,yy,1,1,p.base)}
+  }
+  // Rim and reinforced flat floor. Top is a narrow front lip, not a closed lid.
+  R(g,cx-hw[0]-1,top-1,hw[0]*2+2,1,p.dark);
+  band(g,cx,top,h,hw,0,rim,p.metal);
+  band(g,cx,top,h,hw,0,1,p.hi);
+  band(g,cx,top,h,hw,rim-1,1,p.dark);
+  band(g,cx,top,h,hw,h-base,base,p.teamD);
+  band(g,cx,top,h,hw,h-base,1,p.metal);
+  band(g,cx,top,h,hw,h-base+1,Math.max(1,base-2),p.team);
+  band(g,cx,top,h,hw,h-1,1,p.dark);
+  // Pixel corner caps and accent strips, preserve open central mesh.
+  var cap=Math.max(2,3*k),l=cx-hw[0],r=cx+hw[0]-cap;
+  [l,r].forEach(function(x){R(g,x,top,cap,rim+1,p.dark);R(g,x+1,top,Math.max(1,cap-2),rim,p.metal);R(g,x+1,top,Math.max(1,cap-2),1,p.hi);
+   if(style==='neon'){R(g,x+1,top+1,Math.max(1,cap-2),Math.max(1,rim-2),p.team);if(k>=2)R(g,x+2,top+1,Math.max(1,k-1),1,p.glow)}
+   else if(k>=2){R(g,x+k,top+1,Math.max(1,k>>1),Math.max(1,k>>1),p.hot);R(g,x+k,top+1+Math.max(1,k>>1),Math.max(1,k>>1),1,p.dark)}
+  });
+  if(style==='grand'){
+   // Gold edge and enamel panel with tiny diamond / laurel motif at larger scales.
+   band(g,cx,top,h,hw,1,Math.max(1,rim-2),p.team);
+   if(k>=2){R(g,cx-k,top,2*k,rim,p.glow);R(g,cx-k+1,top+1,2*k-2,Math.max(1,rim-2),p.teamD)}
+   if(k>=3)for(var side=-1;side<=1;side+=2){for(var i=0;i<3;i++){var x=cx+side*(3*k+i*k);line(g,x,top+k,x+side*k*.5,top+1,p.hi,1);line(g,x,top+k,x+side*k*.5,top+rim-2,p.glow,1)}}
+  }else if(style==='neon'){
+   for(var i=-1;i<=1;i++)line(g,cx+i*Math.max(2,k+1)-1,top+rim-2,cx+i*Math.max(2,k+1),top+1,p.team,1)
+  }else if(k>=2){R(g,cx-Math.round(w*.26),top+1,Math.round(w*.52),1,p.hi)}
+  var b0=hw[h-1];R(g,cx-b0-1,top+h,2*b0+2,1,p.dark);
+  if(style==='grand'){R(g,cx-b0,top+h-2,2*b0,1,p.glow)}
+  else if(style==='neon'&&k>=2){R(g,cx-b0+k,top+h-2,2*b0-2*k,1,p.team)}
+ }
+ function hanger(g,ax,ay,cx,top,w,k,team,style){
+  var p=color(style,team),hy=top-7*k,l=cx-w/2+2*k,r=cx+w/2-2*k,width=Math.max(1,k>>1);
+  line(g,ax,ay,cx,hy,p.dark,width+1);line(g,ax,ay,cx,hy,p.cable,width);
+  line(g,cx,hy,l,top,p.dark,width+1);line(g,cx,hy,r,top,p.dark,width+1);
+  line(g,cx,hy,l,top,p.cable,width);line(g,cx,hy,r,top,p.cable,width);
+  var size=Math.max(2,2*k);R(g,cx-Math.floor(size/2),hy-Math.floor(size/2),size,size,p.dark);
+  R(g,cx-Math.floor(size/2)+1,hy-Math.floor(size/2)+1,Math.max(1,size-2),Math.max(1,size-2),p.metal);
+  R(g,cx-Math.floor(size/2)+1,hy-Math.floor(size/2),Math.max(1,size-2),1,p.hi)
+ }
+ function art(w,h,hw,k,team,style){
+  var id=[style,team,w,h,hw[0],hw[h-1],k].join('|');if(artCache[id])return artCache[id];
+  if(count>=100){artCache={};count=0}
+  var a=px(w+2,h+2),b=px(w+2,h+2),cx=w/2+1;
+  back(a.getContext('2d'),cx,1,w,h,hw,k,team,style);front(b.getContext('2d'),cx,1,w,h,hw,k,team,style);
+  count++;return artCache[id]={back:a,front:b}
+ }
+ var DIG=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111','111101111001111'];
+ function score(w,h,team,style,value){
+  var s=String(Math.max(0,Math.floor(Number(value)||0))),sc=h>=66?3:h>=36?2:1;
+  while(sc>1&&s.length*4*sc-sc+4*sc>w-1)sc--;
+  var pw=s.length*4*sc-sc,bw=pw+4*sc+2,bh=7*sc+2,id=[style,team,s,sc].join('|');
+  if(scoreCache[id])return scoreCache[id];if(scoreCount>=120){scoreCache={};scoreCount=0}
+  var c=px(bw,bh),g=c.getContext('2d'),p=color(style,team);
+  R(g,1,0,bw-2,bh,p.dark);R(g,0,1,bw,bh-2,p.dark);
+  // Rectangular chamfered front display, with team/metal trim, never fixed sample score.
+  R(g,2,1,bw-4,bh-2,p.metal);R(g,1,2,bw-2,bh-4,p.metal);
+  R(g,2,2,bw-4,bh-4,p.score);R(g,2,1,bw-4,1,style==='neon'?p.team:p.hi);
+  R(g,2,bh-2,bw-4,1,style==='neon'?p.team:p.teamD);
+  for(var i=0;i<s.length;i++){var bits=DIG[+s[i]];if(!bits)continue;for(var j=0;j<15;j++)if(bits[j]==='1')R(g,2*sc+1+i*4*sc+(j%3)*sc,sc+1+Math.floor(j/3)*sc,sc,sc,'#fffdf7')}
+  scoreCount++;return scoreCache[id]=c
+ }
+ function preview(style){
+  var c=px(140,66),g=c.getContext('2d'),w=50,h=42,k=2,hw=Array.from({length:h},function(_,i){return Math.round(w/2-(w/2-17)*i/(h-1))});
+  R(g,0,0,140,66,'#111827');
+  for(var t=0;t<2;t++){var cx=36+t*68,top=18,a=art(w,h,hw,k,t,style);hanger(g,cx,1,cx,top,w,k,t,style);g.drawImage(a.back,cx-w/2-1,top-1);g.drawImage(a.front,cx-w/2-1,top-1);var p=score(w,h,t,style,0);g.drawImage(p,Math.round(cx-p.width/2),top+h-p.height+1)}
+  return c
+ }
+ function init(){
+  if(started)return;started=true;
+  var root=document.getElementById('basketV7Choices');if(root)keys.forEach(function(k){
+   var b=root.querySelector('[data-basket-v7="'+k+'"]');if(!b)return;
+   var im=b.querySelector('img');if(im&&k!=='auto')im.src=preview(k).toDataURL('image/png');
+   b.addEventListener('click',function(){choose(k)})
+  });uiLast='';syncUI()
+ }
+ return {init:init,choose:choose,selected:sel,effective:effective,syncUI:syncUI,art:art,front:front,back:back,hanger:hanger,score:score,preview:preview}
+})();
+/* FOOTBALL_BASKET_V7_END */
+
 function binBack(j){var g=ctx,cx=binX(j),top=BT,s=1-j,lx=cx-BWT/2,y;
- /* трос и крюк: готовая картинка на каждое смещение раскачки */
- var ck=j+'|'+(cx-PX[j])+'|'+BWT+'|'+BT+'|'+SB+'|'+GW,cc=CABC[ck];
- if(!cc){var keys=Object.keys(CABC);if(keys.length>120)CABC={};var bx0=Math.min(PX[j],lx)-3,bx1=Math.max(PX[j],lx+BWT)+3,by0=SB+2;cc=document.createElement('canvas');cc.width=bx1-bx0;cc.height=top+2-by0;cc.ox=bx0;cc.oy=by0;var q=cc.getContext('2d'),hy=top-7*kb,CC='#9aa0b0';q.translate(-bx0,-by0);
-  pl(q,PX[j],SB+4,cx,hy,'#1d2033',Math.max(1,kb>>1)+1);pl(q,PX[j],SB+4,cx,hy,CC,Math.max(1,kb>>1));
-  pl(q,cx,hy,lx+2*kb,top,CC,Math.max(1,kb>>1));pl(q,cx,hy,lx+BWT-2*kb,top,CC,Math.max(1,kb>>1));
-  q.fillStyle='#c9cdd8';q.fillRect(cx-kb,hy-kb,2*kb,2*kb);q.fillStyle='#0b0c12';q.fillRect(cx-kb+(kb>>1),hy-kb+(kb>>1),kb,kb);CABC[ck]=cc}
+ var style=FootballBasketV7.effective(),skin=FootballBasketV7.art(BWT,BHH,HW,kb,s,style);
+ /* Cable cache includes style, team and geometry so changing theme does not leave old colors. */
+ var ck=j+'|'+style+'|'+(cx-PX[j])+'|'+BWT+'|'+BT+'|'+SB+'|'+GW+'|'+kb,cc=CABC[ck];
+ if(!cc){if(Object.keys(CABC).length>120)CABC={};
+  var bx0=Math.min(PX[j],lx)-3,bx1=Math.max(PX[j],lx+BWT)+3,by0=SB+2;
+  cc=document.createElement('canvas');cc.width=bx1-bx0;cc.height=top+2-by0;cc.ox=bx0;cc.oy=by0;
+  var q=cc.getContext('2d');q.translate(-bx0,-by0);
+  FootballBasketV7.hanger(q,PX[j],SB+4,cx,top,BWT,kb,s,style);CABC[ck]=cc
+ }
  g.drawImage(cc,cc.ox,cc.oy);
+ g.drawImage(skin.back,cx-BWT/2-1,top-1);
  /* корзина прозрачная: видно настоящую кучу мячей */
  /* улёгшиеся мячи — одной готовой картинкой; по отдельности рисуются только падающие */
  var pc=pileCache(j);g.drawImage(pc,cx-pc.ox,top-pc.oy);
@@ -1253,29 +1423,15 @@ function pileCache(j){var c=PCC[j];if(c&&!PDIRTY[j]&&c.key===BWT+'|'+BHH)return 
  PILE[j].forEach(function(b){if(!b.st)return;var B=pileImg(b.t,b.a),h=B.width/2;q.drawImage(B,Math.round(c.ox+b.x-h),Math.round(c.oy+b.cy-h))});
  PDIRTY[j]=false;return c}
 /* сетка корзины рисуется один раз в отдельный холст (а не сотни прямоугольников каждый кадр) */
-var BINC=[null,null],CABC={};
-function binMesh(j){var s=1-j,key=BWT+'|'+BHH+'|'+kb+'|'+CARS[s].c;if(BINC[j]&&BINC[j].key===key)return BINC[j].c;
- var c2=document.createElement('canvas');c2.width=BWT+2;c2.height=BHH+2;var sv=ctx,sb=BT;ctx=c2.getContext('2d');BT=1;
- try{binFrontRaw(j,BWT/2+1)}finally{ctx=sv;BT=sb}BINC[j]={key:key,c:c2};return c2}
+var CABC={};
+function binMesh(j){
+ var s=1-j;return FootballBasketV7.art(BWT,BHH,HW,kb,s,FootballBasketV7.effective()).front
+}
 function binFront(j){var cx=binX(j),m=binMesh(j);ctx.drawImage(m,cx-BWT/2-1,BT-1);binPlate(j,cx)}
-function binFrontRaw(j,cx){var g=ctx,top=BT,s=1-j,c=CARS[s].c,L=lite(c,.45),D=shade(c,.55),y,bw=Math.max(1,kb>>1);
- for(y=0;y<BHH;y++){var hw=HW[y],yy=top+y;
-  g.fillStyle=c;for(var b=1;b<10;b++){var a=-1+b/5;g.fillRect(Math.round(cx+a*hw)-(bw>>1),yy,bw,1)}
-  g.fillStyle='#0b0c12';g.fillRect(cx-hw-1,yy,1,1);g.fillRect(cx+hw,yy,1,1);g.fillStyle=D;g.fillRect(cx-hw,yy,kb,1);g.fillRect(cx+hw-kb,yy,kb,1)}
- function band(y0,h,cl){for(var y=y0;y<y0+h&&y<BHH;y++){g.fillStyle=cl;g.fillRect(cx-HW[y],top+y,HW[y]*2,1)}}
- g.fillStyle='#0b0c12';g.fillRect(cx-HW[0]-1,top-1,HW[0]*2+2,1);
- band(0,kb,'#ffffff');band(kb,kb,L);band(2*kb,1,D);
- band(Math.round(BHH*.5),kb,c);
- band(BHH-3*kb,1,L);band(BHH-3*kb+1,3*kb-2,c);band(BHH-1,1,D);
- g.fillStyle='#0b0c12';g.fillRect(cx-HW[BHH-1]-1,top+BHH,HW[BHH-1]*2+2,1)}
-/* плашка с очками целиком кешируется — перерисовывается только когда меняется число */
-var PLC={};
-function binPlate(j,cx){var s=1-j,c=CARS[s].c,ps=String(Math.floor(dispF[s])),psc=BHH>=36?2:1;if(tw(ps,psc)>BWT-4)psc=1;
- var k=s+'|'+ps+'|'+psc,P=PLC[k];
- if(!P){if(Object.keys(PLC).length>60)PLC={};var pw=tw(ps,psc),px2=2*psc+1,py2=psc+1,bw2=pw+px2*2,bh2=5*psc+py2*2;P=document.createElement('canvas');P.width=bw2+2;P.height=bh2+2;
-  var g=P.getContext('2d'),t=Math.max(1,psc>>1);g.fillStyle='#0b0c12';g.fillRect(0,0,bw2+2,bh2+2);g.fillStyle=c;g.fillRect(1,1,bw2,bh2);
-  g.fillStyle=lite(c,.4);g.fillRect(1,1,bw2,t);g.fillStyle=shade(c,.6);g.fillRect(1,1+bh2-t,bw2,t);txtO(g,ps,1+px2,1+py2,'#ffffff',psc,shade(c,.35));PLC[k]=P}
- ctx.drawImage(P,Math.round(cx-P.width/2),BT+Math.round(BHH*.52)-Math.round(2.5*psc)-(psc+1)-1)}
+function binPlate(j,cx){
+ var s=1-j,P=FootballBasketV7.score(BWT,BHH,s,FootballBasketV7.effective(),dispF[s]);
+ ctx.drawImage(P,Math.round(cx-P.width/2),BT+BHH-P.height+1)
+}
 function pose(i){var S=SD[i];if(finishing&&finishing.w===i)return 'cheer';if(finishing&&finishing.time)return 'idle';
  if(S.st==='wind'||S.st==='kick'||S.st==='follow')return S.cur&&S.cur.tier===1?S.st+'B':S.st;return S.cheer>0?'cheer':'idle'}
 function fmtT(v){v=Math.max(0,Math.ceil(v));return Math.floor(v/60)+':'+String(v%60).padStart(2,'0')}
@@ -1307,7 +1463,7 @@ function drawBoard(t){var g=ctx,i;
  g.fillStyle='#000';g.fillRect(tx-5,by+bh+1,tw2+10,13);g.fillStyle='#1d2350';g.fillRect(tx-4,by+bh+1,tw2+8,12);
  txtO(g,ts,tx,by+bh+2,tc,2);
  var gs='GOAL '+GOAL;txt(g,gs,GW-3-tw(gs),by+bh+5,'#ffd23f')}
-function draw(t){var g=ctx,i;
+function draw(t){var g=ctx,i;FootballBasketV7.syncUI();
  g.drawImage(BG,0,0,GW,GH);
  if(CROWD.length)g.drawImage(CROWD[Math.floor(cft)%CROWD.length],0,CT);
  if(Math.random()<.05+hype*.8){var fx=Math.floor(Math.random()*GW),fy=CT+3+Math.floor(Math.random()*Math.max(1,CB-CT-4));g.fillStyle='#fff';g.fillRect(fx-1,fy,3,1);g.fillRect(fx,fy-1,1,3)}
@@ -1492,7 +1648,7 @@ function drawWin(t,dt){
 
 /* ================= КНОПКИ ================= */
 function build(){
- initGfx();vwRender();FootballStadiumV5.init();
+ initGfx();vwRender();FootballStadiumV5.init();FootballBasketV7.init();
  var g=document.getElementById('gifts');g.innerHTML='';
  CARS.forEach(function(o,i){
   var d=document.createElement('div');d.className='row';d.style.borderLeftColor=o.c;d.style.borderRightColor=o.c;
