@@ -232,6 +232,7 @@ html.app #fsb{display:none}
 .icons .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 <script src="/commentator.js"></script>
+<script src="/gta-outfits.js"></script>
 </head>
 <body>
 
@@ -270,6 +271,15 @@ html.app #fsb{display:none}
   <h3>👤 Игроки: фото и текст</h3>
   <p class="hint">Квадрат — фото игрока (долгое нажатие — убрать фото). «Aa» — текст под очками на табло.</p>
   <div id="sppl"></div>
+  <h3>👕 Экипировка футболистов</h3>
+  <p class="hint">Внешний вид обеих команд. Подарки, движения и фото игроков сохраняются.</p>
+  <div class="row trow" id="gta-outfit-options" style="flex-wrap:wrap">
+    <button data-outfit="anime" aria-pressed="false">Anime Pro</button>
+    <button data-outfit="neo" aria-pressed="false">Neo Striker</button>
+    <button data-outfit="aura" aria-pressed="false">Aura Elite</button>
+    <button data-outfit="classic" aria-pressed="false">Классика</button>
+  </div>
+  <p class="hint" id="gta-outfit-status" aria-live="polite"></p>
   <h3>⚽ Очки за мяч</h3>
   <p class="hint">Чем дороже подарок, тем больше мяч и тем больше очков. Цель — <span class="goalv">5 000</span> очков.</p>
   <div class="row trow ptrow" id="ptrow"></div>
@@ -1004,7 +1014,14 @@ function drawBoard(t){var g=ctx,i;
  rr(g,cx2-tw2/2-7,ty,tw2+14,th,th/2);var tg=g.createLinearGradient(0,ty,0,ty+th);tg.addColorStop(0,'#46124f');tg.addColorStop(1,'#1a0526');g.fillStyle=tg;g.fill();g.lineWidth=.8;g.strokeStyle=warn?'#ff3b6b':'#ff5fa2';g.stroke();
  txtV(g,ts,cx2,ty+th/2+.4,tsz,tc,'center');
  txtV(g,'GOAL '+GOAL,GW-3,by+bh+7.4,6.4,'#ffcf4a','right','rgba(10,2,20,.85)')}
-function drawPl(i,p,x,y){if(p==='front'||p==='back')figFrontV(ctx,PAL[i],p==='back',i?'7':'10',x-(DIR[i]<0?KP:0),y,KP);else figV(ctx,PAL[i],POSES[p],x,DIR[i],y,KP)}
+function drawOutfit(g,i,p,x,dir,y,k){
+ var face=p==='front'||p==='back';
+ if(window.GTAOutfits&&GTAOutfits.draw(g,i,PAL[i],face?POSES.idle:POSES[p],x,dir,y,k,face?p:'side',p))return;
+ if(face)figFrontV(g,PAL[i],p==='back',i?'7':'10',x-(dir<0?k:0),y,k);
+ else figV(g,PAL[i],POSES[p],x,dir,y,k)
+}
+POSES.kickLow=POSES.kick;
+function drawPl(i,p,x,y){drawOutfit(ctx,i,p,x,DIR[i],y,KP)}
 function cnt(g,n,x,y){txtV(g,'×'+n,x,y,8.5,'#ffe27a','center')}
 function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
  g.drawImage(BG,0,0,BG.lw,BG.lh);
@@ -1045,6 +1062,9 @@ function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
   if(p==='idle'){var per=i?287:229,st=Math.floor(t/per+(i?2.4:0))%4;
    if(st===1){p='idleL';y-=KP*.6;rot=.045;lx=KP*.5}
    else if(st===3){p='idleR';y-=KP*.6;rot=-.045;lx=-KP*.5}}
+  /* новая экипировка: у мяча на земле — шаг к мячу и опущенная нога (только картинка) */
+  if(!J&&!SD[i].jg&&/^(wind|kick|follow)B?$/.test(p)&&window.GTAOutfits&&GTAOutfits.active(i)){var kt=SD[i].t,kf=p.charAt(0);
+   lx=KP*3.5*(kf==='w'?Math.min(1,kt/.2):kf==='k'?1:Math.max(0,1-kt/.25));if(kf==='k')p='kickLow'}
   rot*=DIR[i];lx*=DIR[i];
   /* золотое сияние у вертушки */
   if(J&&J.tier===2&&!J.landed){g.save();g.globalCompositeOperation='lighter';glow(g,PX[i],y+16*KP,20*KP,'#ffb347',.35);g.restore()}
@@ -1052,7 +1072,7 @@ function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
   /* вертушка как в карате: разворот вокруг вертикальной оси (сжатие и зеркало по горизонтали) */
   if(sxs!==1){ctx.save();ctx.translate(PX[i]+KP*.5,0);ctx.scale(sxs,1);ctx.translate(-(PX[i]+KP*.5),0)}
   drawPl(i,p,PX[i]+lx,y);if(sxs!==1)ctx.restore();if(rot)ctx.restore();
-  var Sh=11*KP,hh=rcy-(y+8.5*KP-Sh/2),hx2=PX[i]+lx+KP*.5+Math.sin(rot)*hh,hy2=rcy-Math.cos(rot)*hh;var Sw=Sh*Math.max(.35,Math.abs(sxs));place(OV.hd[i],hx2-Sw/2,hy2-Sh/2,Sw,Sh);OV.hd[i].classList.toggle('bk',!!bk);
+  var Sh=(window.GTAOutfits?GTAOutfits.headScale(i):11)*KP,hh=rcy-(y+8.5*KP-Sh/2),hx2=PX[i]+lx+KP*.5+Math.sin(rot)*hh,hy2=rcy-Math.cos(rot)*hh;var Sw=Sh*Math.max(.35,Math.abs(sxs));place(OV.hd[i],hx2-Sw/2,hy2-Sh/2,Sw,Sh);OV.hd[i].classList.toggle('bk',!!bk);
   var S=SD[i];if(S.ball)drawBall(S.cur.tier,S.ball.x,S.ball.y,S.t*20*DIR[i]);
   if(S.ball&&S.cur.n>1)cnt(g,S.cur.n,S.ball.x,S.ball.y-bR(S.cur.tier)-4)}
  /* табло рисуем раньше: мячи, пламя и очки пролетают поверх полосы прогресса */
@@ -1187,11 +1207,11 @@ function drawWin(t,dt){
  var gg=q.createLinearGradient(0,37,0,44);gg.addColorStop(0,'#2fa863');gg.addColorStop(1,'#1d7a45');q.fillStyle=gg;q.fillRect(0,37,56,7);q.fillStyle='rgba(255,255,255,.8)';q.fillRect(0,37,56,.5);
  var j=Math.abs(Math.sin(t/140))*5;
  var wk=w.clientWidth/56,H1=document.getElementById('whd'),H2=document.getElementById('whd2');
- function wh(el,i,x,y){if(!wk)return;el.style.cssText='display:grid;--c:'+CARS[i].c+';left:'+((x-5.5)*wk)+'px;top:'+((y+8.5-11)*wk)+'px;width:'+(11*wk)+'px;height:'+(11*wk)+'px;font-size:'+(5*wk)+'px';var key=i+':'+LOGOS[i].length;if(el._i!==key){el._i=key;el.innerHTML=icHTML(i)}}
+ function wh(el,i,x,y){if(!wk)return;var hs=window.GTAOutfits?GTAOutfits.headScale(i):11;el.style.cssText='display:grid;--c:'+CARS[i].c+';left:'+((x-hs/2)*wk)+'px;top:'+((y+8.5-hs)*wk)+'px;width:'+(hs*wk)+'px;height:'+(hs*wk)+'px;font-size:'+(5*wk)+'px';var key=i+':'+LOGOS[i].length;if(el._i!==key){el._i=key;el.innerHTML=icHTML(i)}}
  function sh(x,w2){q.fillStyle='rgba(30,4,40,.35)';q.beginPath();q.ellipse(x,37.3,w2/2,.9,0,0,6.2832);q.fill()}
- if(winP>=0){sh(17,13);figV(q,PAL[winP],POSES.cheer,17,1,5-j,1);wh(H1,winP,17.5,5-j);H2.style.display='none';
+ if(winP>=0){sh(17,13);drawOutfit(q,winP,'cheer',17,1,5-j,1);wh(H1,winP,17.5,5-j);H2.style.display='none';
   var by=26-Math.abs(Math.sin(t/180))*16;sh(41.5,7);glow(q,41.5,by+5.5,10,'#ffcf4a',.4);ballV(q,41.5,by+5.5,4.5,t/200,true)}
- else{sh(9,13);sh(47,13);figV(q,PAL[0],POSES.idle,9,1,6,1);figV(q,PAL[1],POSES.idle,46,-1,6,1);wh(H1,0,9.5,6);wh(H2,1,46.5,6);
+ else{sh(9,13);sh(47,13);drawOutfit(q,0,'idle',9,1,6,1);drawOutfit(q,1,'idle',46,-1,6,1);wh(H1,0,9.5,6);wh(H2,1,46.5,6);
   var by2=26-Math.abs(Math.sin(t/180))*16;glow(q,28.5,by2+5.5,10,'#ffcf4a',.4);ballV(q,28.5,by2+5.5,4.5,t/200,true)}
  var cc=document.getElementById('cup'),cg=cc.getContext('2d');cg.setTransform(1,0,0,1,0,0);cg.clearRect(0,0,cc.width,cc.height);cg.drawImage(CUP,0,0,cc.width,cc.height);
  var sp=[[.25,.18],[.72,.12],[.62,.42],[.33,.44]][Math.floor(t/220)%4],X=sp[0]*cc.width,Y=sp[1]*cc.height,R=cc.width*.07;

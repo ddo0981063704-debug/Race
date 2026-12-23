@@ -155,7 +155,7 @@ function load(file, cb) {
     if (c && c.mtime === st.mtimeMs) return cb(null, c);
     fs.readFile(file, (err2, raw) => {
       if (err2) return cb(err2);
-      const gz = /\.(png|mp3)$/.test(file) ? null : zlib.gzipSync(raw, { level: 9 });
+      const gz = /\.(png|mp3|webp)$/.test(file) ? null : zlib.gzipSync(raw, { level: 9 });
       const e = { raw, gz, mtime: st.mtimeMs, etag: '"' + crypto.createHash('sha1').update(raw).digest('base64').slice(0, 16) + '"' };
       FILES.set(file, e); cb(null, e);
     });
@@ -201,6 +201,9 @@ const server = http.createServer((req, res) => {
   // спрайты машин для /race
   if (url.pathname === '/race_arcade_cars_spritesheet.png') return serve(req, res, path.join(__dirname, 'race_arcade_cars_spritesheet.png'), 'image/png', 'public, max-age=604800');
   if (STATIC[url.pathname]) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), STATIC[url.pathname], 'public, max-age=86400');
+  // Original GTA Football outfit assets (exact allowlist).
+  if (url.pathname === '/gta-outfits.js') return serve(req, res, path.join(__dirname, 'gta-outfits.js'), 'application/javascript; charset=utf-8');
+  if (/^\/gta-outfits\/(anime|neo|aura)_(red|blue)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
   if (url.pathname === '/commentator.js') return serve(req, res, path.join(__dirname, 'commentator.js'), 'application/javascript; charset=utf-8');
   if (url.pathname === '/music.js') return serve(req, res, path.join(__dirname, 'music.js'), 'application/javascript; charset=utf-8');
   // музыка без авторских прав (CC0): /music/имя.mp3 — кэшируется телефоном на неделю
