@@ -50,7 +50,7 @@ function lowKick(key,im,c){
  var cv=root.document.createElement('canvas');cv.width=cv.height=c;var q=cv.getContext('2d');
  function path(first){q.beginPath();q.moveTo(first,first<120?84:80);for(var n=0;n<LEG_TOP.length;n+=2)q.lineTo(LEG_TOP[n],LEG_TOP[n+1]);q.lineTo(first,122);q.closePath()}
  q.drawImage(im,0,c,c,c,0,0,c,c);
- q.globalCompositeOperation='destination-out';path(122);q.fill();q.globalCompositeOperation='source-over';
+ q.globalCompositeOperation='destination-out';path(122);q.fill();q.lineWidth=7;q.lineJoin='round';q.stroke();q.globalCompositeOperation='source-over';
  q.save();q.translate(112,98);q.rotate(.73);q.translate(-112,-98);path(108);q.clip();q.drawImage(im,0,c,c,c,0,0,c,c);q.restore();
  return LOW[key]=cv;
 }
