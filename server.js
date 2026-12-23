@@ -204,6 +204,9 @@ const server = http.createServer((req, res) => {
   // Original GTA Football outfit assets (exact allowlist).
   if (url.pathname === '/gta-outfits.js') return serve(req, res, path.join(__dirname, 'gta-outfits.js'), 'application/javascript; charset=utf-8');
   if (/^\/gta-outfits\/(anime|neo|aura)_(red|blue)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
+  // Original stadiums for Football Battle GTA only.
+  if (url.pathname === '/gta-stadiums.js') return serve(req, res, path.join(__dirname, 'gta-stadiums.js'), 'application/javascript; charset=utf-8');
+  if (/^\/gta-stadiums\/(neon|coast|aurora)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
   if (url.pathname === '/commentator.js') return serve(req, res, path.join(__dirname, 'commentator.js'), 'application/javascript; charset=utf-8');
   if (url.pathname === '/music.js') return serve(req, res, path.join(__dirname, 'music.js'), 'application/javascript; charset=utf-8');
   // музыка без авторских прав (CC0): /music/имя.mp3 — кэшируется телефоном на неделю

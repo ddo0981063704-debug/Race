@@ -232,6 +232,7 @@ html.app #fsb{display:none}
 .icons .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 </style>
 <script src="/commentator.js"></script>
+<script src="/gta-stadiums.js"></script>
 <script src="/gta-outfits.js"></script>
 </head>
 <body>
@@ -280,6 +281,15 @@ html.app #fsb{display:none}
     <button data-outfit="classic" aria-pressed="false">Классика</button>
   </div>
   <p class="hint" id="gta-outfit-status" aria-live="polite"></p>
+  <h3>🏟 Стадион</h3>
+  <div class="row trow" id="gta-stadium-options" style="flex-wrap:wrap">
+    <button data-stadium="neon" aria-pressed="false">Neon Metropolis</button>
+    <button data-stadium="coast" aria-pressed="false">Sunset Coast</button>
+    <button data-stadium="aurora" aria-pressed="false">Aurora Valley</button>
+    <button data-stadium="classic" aria-pressed="false">Классика</button>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="gta-stadium-snow" checked style="width:auto"> Анимированный снег (Aurora Valley)</label>
+  <p class="hint" id="gta-stadium-status" aria-live="polite"></p>
   <h3>⚽ Очки за мяч</h3>
   <p class="hint">Чем дороже подарок, тем больше мяч и тем больше очков. Цель — <span class="goalv">5 000</span> очков.</p>
   <div class="row trow ptrow" id="ptrow"></div>
@@ -1025,9 +1035,10 @@ function drawPl(i,p,x,y){drawOutfit(ctx,i,p,x,DIR[i],y,KP)}
 function cnt(g,n,x,y){txtV(g,'×'+n,x,y,8.5,'#ffe27a','center')}
 function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
  g.drawImage(BG,0,0,BG.lw,BG.lh);
- if(CROWD.length){var cr=CROWD[Math.floor(cft)%CROWD.length];g.drawImage(cr,0,CT,cr.lw,cr.lh)}
+ var modernStadium=window.GTAStadiums&&GTAStadiums.draw(g,t,GW,GH,SB,PT,KP,RS);
+ if(!modernStadium&&CROWD.length){var cr=CROWD[Math.floor(cft)%CROWD.length];g.drawImage(cr,0,CT,cr.lw,cr.lh)}
  /* вспышки камер на трибуне */
- if(Math.random()<.05+hype*.8){var fx=Math.random()*GW,fy=CT+(CB-CT)*(.52+Math.random()*.44);g.save();g.globalCompositeOperation='lighter';glow(g,fx,fy,3+Math.random()*2,'#ffffff',.95);g.restore()}
+ if(!modernStadium&&Math.random()<.05+hype*.8){var fx=Math.random()*GW,fy=CT+(CB-CT)*(.52+Math.random()*.44);g.save();g.globalCompositeOperation='lighter';glow(g,fx,fy,3+Math.random()*2,'#ffffff',.95);g.restore()}
  binBack(0);binBack(1);
  flights.forEach(function(f){if(f.drop)drawBall(f.c.tier,f.x,f.y,f.t*24*DIR[f.side])});
  binFront(0);binFront(1);
