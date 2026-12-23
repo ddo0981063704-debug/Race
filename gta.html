@@ -320,6 +320,9 @@ html.app #fsb{display:none}
   <h3>🧍 Размер людей</h3>
   <p class="hint">Футболисты и подающие мяч. Мячи растут вместе с ними. Поле не меняется.</p>
   <div class="row trow"><input type="range" id="plr" min="50" max="250" step="10" class="rng"><span class="tst" id="plv"></span></div>
+  <h3>🖊 Размер окантовки (толщина)</h3>
+  <p class="hint">Чёрная линия вокруг футболистов и подающих мяч. 0 — без окантовки.</p>
+  <div class="row trow"><input type="range" id="olr" min="0" max="300" step="10" class="rng"><span class="tst" id="olv"></span></div>
   <h3>🗑 Размер корзин</h3>
   <div class="row trow"><input type="range" id="bskr" min="50" max="250" step="10" class="rng"><span class="tst" id="bskv"></span></div>
   <h3>📣 Размер трибуны с плакатом</h3>
@@ -1031,26 +1034,27 @@ function drawOutfit(g,i,p,x,dir,y,k){
  else figV(g,PAL[i],POSES[p],x,dir,y,k)
 }
 POSES.kickLow=POSES.kick;
-/* ===== контрастная окантовка по внешнему силуэту: светлая линия и тонкий тёмный край =====
+/* ===== чёрная окантовка по внешнему силуэту, толщина — бегунком в настройках (viceOutline, %) =====
    Силуэт позы рисуется один раз и хранится; сами фигуры, их движения и размеры не меняются */
-var OLN={w:.75,d:.4,light:'#ffffff',dark:'#0b0414',n:0,c:{}},OLB={x:20,y:8,w:40,h:46};
-function olArt(key,q,fn){q=Math.max(2,Math.min(9,q));key+='|'+q.toFixed(2);if(OLN.c[key])return OLN.c[key];
+var OLN={f:1,base:.9,w:.9,col:'#000000',n:0,c:{}},OLB={x:20,y:8,w:40,h:46};
+function olSet(f){OLN.f=f;OLN.w=OLN.base*f;OLN.c={};OLN.n=0}
+try{var ol0=localStorage.getItem('viceOutline');if(ol0!=null&&ol0!==''&&isFinite(+ol0))olSet(Math.max(0,Math.min(300,+ol0))/100)}catch(e){}
+function olArt(key,q,fn){if(!OLN.w)return null;q=Math.max(2,Math.min(9,q));key+='|'+q.toFixed(2);if(OLN.c[key])return OLN.c[key];
  if(OLN.n>=140){OLN.c={};OLN.n=0}
  var W=Math.ceil(OLB.w*q),H=Math.ceil(OLB.h*q),mk=function(w,h){var c=document.createElement('canvas');c.width=w;c.height=h;return c},src=mk(W,H),g=src.getContext('2d',{willReadFrequently:true});
  g.setTransform(q,0,0,q,0,0);fn(g,OLB.x,OLB.y);
  /* пустые поля вокруг фигуры отрезаем — рисовать каждый кадр нужно втрое меньше */
  var D=g.getImageData(0,0,W,H).data,x0=W,y0=H,x1=0,y1=0;for(var y=0;y<H;y++)for(var x=0;x<W;x++)if(D[(y*W+x)*4+3]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
  if(x1<x0){x0=y0=0;x1=y1=1}
- var m=Math.ceil((OLN.w+OLN.d)*q)+1,cw=x1-x0+1+2*m,ch=y1-y0+1+2*m,cut=mk(cw,ch);cut.getContext('2d').drawImage(src,m-x0,m-y0);
- var ring=function(rad,col){var c=mk(cw,ch),o=c.getContext('2d'),n=20;for(var a=0;a<n;a++)o.drawImage(cut,Math.cos(a/n*6.2832)*rad*q,Math.sin(a/n*6.2832)*rad*q);
-  o.globalCompositeOperation='source-in';o.fillStyle=col;o.fillRect(0,0,cw,ch);return c};
- var A=[ring(OLN.w+OLN.d,OLN.dark),ring(OLN.w,OLN.light)];A.x=(x0-m)/q-OLB.x;A.y=(y0-m)/q-OLB.y;A.w=cw/q;A.h=ch/q;
+ var m=Math.ceil(OLN.w*q)+1,cw=x1-x0+1+2*m,ch=y1-y0+1+2*m,cut=mk(cw,ch);cut.getContext('2d').drawImage(src,m-x0,m-y0);
+ var A=mk(cw,ch),o=A.getContext('2d'),n=28;[1,.5].forEach(function(z){for(var a=0;a<n;a++)o.drawImage(cut,Math.cos(a/n*6.2832)*OLN.w*z*q,Math.sin(a/n*6.2832)*OLN.w*z*q)});
+ o.globalCompositeOperation='source-in';o.fillStyle=OLN.col;o.fillRect(0,0,cw,ch);
+ A.ox=(x0-m)/q-OLB.x;A.oy=(y0-m)/q-OLB.y;A.ow=cw/q;A.oh=ch/q;
  OLN.n++;return OLN.c[key]=A}
-/* слой 0 — тёмный край, слой 1 — светлая линия */
-function olPut(g,a,l,x,y,k){g.drawImage(a[l],x+a.x*k,y+a.y*k,a.w*k,a.h*k)}
+function olPut(g,a,x,y,k){if(a)g.drawImage(a,x+a.ox*k,y+a.oy*k,a.ow*k,a.oh*k)}
 function olFig(i,p,dir,q){return olArt('p'+i+'|'+p+'|'+dir+'|'+(window.GTAOutfits&&GTAOutfits.active(i)?GTAOutfits.get():'classic'),q,function(g,x,y){drawOutfit(g,i,p,x,dir,y,1)})}
 /* голова игрока — отдельный кружок поверх холста, поэтому её край рисуем под ним */
-function olHead(g,l,x,y,w,h,k,pad){var e=pad+(OLN.w+(l?0:OLN.d))*k;g.fillStyle=l?OLN.light:OLN.dark;g.beginPath();g.ellipse(x,y,w/2+e,h/2+e,0,0,6.2832);g.fill()}
+function olHead(g,x,y,w,h,k,pad){if(!OLN.w)return;var e=pad+OLN.w*k;g.fillStyle=OLN.col;g.beginPath();g.ellipse(x,y,w/2+e,h/2+e,0,0,6.2832);g.fill()}
 function drawPl(i,p,x,y){drawOutfit(ctx,i,p,x,DIR[i],y,KP)}
 function cnt(g,n,x,y){txtV(g,'×'+n,x,y,8.5,'#ffe27a','center')}
 function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
@@ -1070,7 +1074,7 @@ function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
  helpers.forEach(function(h){var nm;
   if(h.mode==='in'||h.mode==='out'){nm=(h.carry?'c':'w')+'ABCB'[Math.floor(h.wt/(3*KP))%4]}else nm=h.mode==='give'?'give':'cB';
   var bob=(h.mode==='in'||h.mode==='out')&&(Math.floor(h.wt/(3*K))%2)?-K*.8:0;
-  var ho=olArt('h|'+nm+'|'+h.dir,RS*KP,function(q,x,y){figV(q,PH[h.side],POSES[nm],x,h.dir,y,1)});olPut(g,ho,0,h.x,Yg-31*KP+bob,KP);olPut(g,ho,1,h.x,Yg-31*KP+bob,KP);
+  var ho=olArt('h|'+nm+'|'+h.dir,RS*KP,function(q,x,y){figV(q,PH[h.side],POSES[nm],x,h.dir,y,1)});olPut(g,ho,h.x,Yg-31*KP+bob,KP);
   figV(g,PH[h.side],POSES[nm],h.x,h.dir,Yg-31*KP+bob,KP);
   var nk=nickTag(h.user,h.side);if(nk){/* табличка привязана к подающему; сдвиг только чтобы у места подачи она не обрезалась краем */
    var sx0=stopX(h.side)+KP*.5-nk.lw/2,sh=Math.max(1,Math.min(GW-nk.lw-1,sx0))-sx0;
@@ -1106,7 +1110,7 @@ function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
    if(sxs!==1){ctx.save();ctx.translate(PX[i]+KP*.5,0);ctx.scale(sxs,1);ctx.translate(-(PX[i]+KP*.5),0)}
    fn();if(sxs!==1)ctx.restore();if(rot)ctx.restore()};
   var oa=olFig(i,p,DIR[i],RS*KP);
-  for(var ol=0;ol<2;ol++){olHead(ctx,ol,hx2,hy2,Sw,Sh,KP,1.5/(PK||1));body(function(){olPut(ctx,oa,ol,PX[i]+lx,y,KP)})}
+  if(oa){olHead(ctx,hx2,hy2,Sw,Sh,KP,1.5/(PK||1));body(function(){olPut(ctx,oa,PX[i]+lx,y,KP)})}
   body(function(){drawPl(i,p,PX[i]+lx,y)});
   var S=SD[i];if(S.ball)drawBall(S.cur.tier,S.ball.x,S.ball.y,S.t*20*DIR[i]);
   if(S.ball&&S.cur.n>1)cnt(g,S.cur.n,S.ball.x,S.ball.y-bR(S.cur.tier)-4)}
@@ -1243,7 +1247,7 @@ function drawWin(t,dt){
  var j=Math.abs(Math.sin(t/140))*5;
  var wk=w.clientWidth/56,H1=document.getElementById('whd'),H2=document.getElementById('whd2');
  function wh(el,i,x,y){if(!wk)return;var hs=window.GTAOutfits?GTAOutfits.headScale(i):11;el.style.cssText='display:grid;--c:'+CARS[i].c+';left:'+((x-hs/2)*wk)+'px;top:'+((y+8.5-hs)*wk)+'px;width:'+(hs*wk)+'px;height:'+(hs*wk)+'px;font-size:'+(5*wk)+'px';var key=i+':'+LOGOS[i].length;if(el._i!==key){el._i=key;el.innerHTML=icHTML(i)}}
- function wo(i,p,x,dir,y){var a=olFig(i,p,dir,8),hs=window.GTAOutfits?GTAOutfits.headScale(i):11;for(var l=0;l<2;l++){olHead(q,l,x+.5,y+8.5-hs/2,hs,hs,1,wk?1.5/wk:.3);olPut(q,a,l,x,y,1)}}
+ function wo(i,p,x,dir,y){var a=olFig(i,p,dir,8),hs=window.GTAOutfits?GTAOutfits.headScale(i):11;olHead(q,x+.5,y+8.5-hs/2,hs,hs,1,wk?1.5/wk:.3);olPut(q,a,x,y,1)}
  function sh(x,w2){q.fillStyle='rgba(30,4,40,.35)';q.beginPath();q.ellipse(x,37.3,w2/2,.9,0,0,6.2832);q.fill()}
  if(winP>=0){sh(17,13);wo(winP,'cheer',17,1,5-j);drawOutfit(q,winP,'cheer',17,1,5-j,1);wh(H1,winP,17.5,5-j);H2.style.display='none';
   var by=26-Math.abs(Math.sin(t/180))*16;sh(41.5,7);glow(q,41.5,by+5.5,10,'#ffcf4a',.4);ballV(q,41.5,by+5.5,4.5,t/200,true)}
@@ -1665,6 +1669,7 @@ icBuild();for(var ii=0;ii<2;ii++)icUI(ii);
  function ap(n,save){r.value=n;v.textContent=n+'%';set(n/100);if(save){try{localStorage.setItem(key,n)}catch(e){}}if(GW)buildScene()}
  r.oninput=function(){ap(+r.value,true)};ap(x,false)}
  mk('plr','plv','vicePeople',function(){return PSC},function(f){PSC=f});
+ mk('olr','olv','viceOutline',function(){return OLN.f},olSet);
  mk('bskr','bskv','viceBins',function(){return BSC},function(f){BSC=f})})();
 
 /* таймер матча: 2 / 5 / 10 минут */
