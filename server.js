@@ -202,6 +202,10 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/race_arcade_cars_spritesheet.png') return serve(req, res, path.join(__dirname, 'race_arcade_cars_spritesheet.png'), 'image/png', 'public, max-age=604800');
   if (STATIC[url.pathname]) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), STATIC[url.pathname], 'public, max-age=86400');
   // Original GTA Football outfit assets (exact allowlist).
+  // WALL OUTFITS 1/5
+  if (url.pathname === '/wall-thumbs.webp') return serve(req, res, path.join(__dirname, 'wall-thumbs.webp'), 'image/webp', 'public, max-age=86400');
+  if (url.pathname === '/wall-outfits.js') return serve(req, res, path.join(__dirname, 'wall-outfits.js'), 'application/javascript; charset=utf-8');
+  if (/^\/wall-outfits\/(athlete|exo)_(red|blue)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
   if (url.pathname === '/gta-outfits.js') return serve(req, res, path.join(__dirname, 'gta-outfits.js'), 'application/javascript; charset=utf-8');
   if (/^\/gta-outfits\/(anime|neo|aura)_(red|blue)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
   // Original stadiums for Football Battle GTA only.

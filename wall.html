@@ -230,8 +230,18 @@ html.app #fsb{display:none}
 /* иконки сверху всегда 1:1: ширина и высота берутся из одного размера */
 .icons .ic{width:var(--icw);height:var(--icw);min-width:0;max-width:none;aspect-ratio:auto;flex:none}
 .icons .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* выбор экипировки картинками */
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 6px}
+.picks button,.picks button.on{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:4px;margin:0;min-width:0;width:auto;height:auto;background:#1a0b2c;border:2px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:none;color:#e9dcf5;font-size:13px;line-height:1.25;text-shadow:none;overflow:hidden;cursor:pointer}
+.picks button i{display:block;width:100%;aspect-ratio:9/5;border-radius:8px;background:#2a1650 url(/wall-thumbs.webp?v=1) no-repeat;background-size:300% 100%}
+.picks button span{display:block;padding:6px 2px 4px;text-align:center}
+.picks button.on{border-color:#ffd354;box-shadow:0 0 0 1px #ffd354,0 0 14px rgba(255,211,84,.35);color:#ffe28a;background:#3a2412}
+.picks button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </style>
 <script src="/commentator.js"></script>
+<!-- WALL OUTFITS 1/5 -->
+<!-- WALL OUTFITS FOOTBALL FRAME ENGINE V3 -->
+<script src="/wall-outfits.js?v=3"></script>
 </head>
 <body>
 
@@ -270,6 +280,10 @@ html.app #fsb{display:none}
   <h3>👤 Игроки: фото и текст</h3>
   <p class="hint">Квадрат — фото игрока (долгое нажатие — убрать фото). «Aa» — текст под очками на табло.</p>
   <div id="sppl"></div>
+  <h3>👕 Экипировка игроков</h3>
+  <p class="hint">Меняется только внешний вид обеих команд. Фото игроков, толчки, очки и анимационные состояния сохраняются.</p>
+  <div class="picks" id="wall-outfit-options" role="group"><button type="button" data-wall-outfit="athlete"><i style="background-position:0% 0"></i><span>Athlete · 1</span></button><button type="button" data-wall-outfit="exo"><i style="background-position:50% 0"></i><span>Exosuit · 5</span></button><button type="button" data-wall-outfit="classic"><i style="background-position:100% 0"></i><span>Классика</span></button></div>
+  <p class="hint" id="wall-outfit-status" aria-live="polite"></p>
   <h3>💥 Очки за подарок</h3>
   <p class="hint">Чем дороже подарок, тем больше очков и тем сильнее толчок. Стена стоит ровно там, где граница полосы прогресса: у кого больше очков, тот продавил её дальше на сторону соперника. Цель — <span class="goalv">5 000</span> очков.</p>
   <div class="row trow ptrow" id="ptrow"></div>
@@ -979,9 +993,13 @@ function drawWall(t){var c=wallCache(),g=ctx,sh=WALL.shk>0?(Math.random()-.5)*WA
  var on=Math.floor(t/280)&1,bw=Math.max(2,WW*.3),bh=Math.max(1.4,WW*.18);rr(g,-bw/2,-WH-bh,bw,bh,bh*.3);g.fillStyle=on?'#ffb14a':'#a8501a';g.fill();g.lineWidth=.4;g.strokeStyle=INK;g.stroke();
  if(on){g.globalCompositeOperation='lighter';glow(g,0,-WH-bh*.5,WW*1.1,'#ff9a3c',.55)}
  g.restore()}
+function wallDrawOutfit(g,i,p,x,dir,y,k){
+ if(window.WallOutfits&&WallOutfits.draw(g,i,p,x,dir,y,k))return;
+ figV(g,PAL[i],POSES[p],x,dir,y,k);
+}
 function drawPlayer(i,t){var P=PL[i];if(!P||P.out||P.x==null){if(OV.hd[i])place(OV.hd[i],-99,-99,1,1);return}
  var d=DIR[i],y=Yg-31*KP,g=ctx,p;
- if(P.fly){var F=P.fly;g.save();g.translate(F.x,F.y);g.rotate(F.r);figV(g,PAL[i],POSES.fly,-.5*KP,d,-16*KP,KP);g.restore();
+ if(P.fly){var F=P.fly;g.save();g.translate(F.x,F.y);g.rotate(F.r);wallDrawOutfit(g,i,'fly',-.5*KP,d,-16*KP,KP);g.restore();
   var c0=Math.cos(F.r),s0=Math.sin(F.r),hy0=-13*KP;place(OV.hd[i],F.x-hy0*s0-5.5*KP,F.y+hy0*c0-5.5*KP,11*KP,11*KP);return}
  var lean=P.lean,fd=d,bob=0;
  if(P.mode==='walk'){var st=Math.floor(P.ph/(3*KP));p='w'+'ABCB'[st%4];fd=P.fd||d;lean=0;bob=(st%2)?-.8*KP:0}
@@ -997,7 +1015,7 @@ function drawPlayer(i,t){var P=PL[i];if(!P||P.out||P.x==null){if(OV.hd[i])place(
  if(P.sh>0&&P.tier>0){g.save();g.globalCompositeOperation='lighter';glow(g,P.x,Yg-16*KP,22*KP,P.tier===2?'#ffb347':'#38e1ff',.3);g.restore()}
  var px=P.x,py=Yg-KP,r=lean*fd;
  g.save();if(r){g.translate(px,py);g.rotate(r);g.translate(-px,-py)}
- figV(g,PAL[i],POSES[p],px-.5*KP,fd,y+bob,KP);g.restore();
+ wallDrawOutfit(g,i,p,px-.5*KP,fd,y+bob,KP);g.restore();
  var ly=y+bob+3*KP,c=Math.cos(r),s=Math.sin(r),hx=px-(ly-py)*s,hy=py+(ly-py)*c;
  place(OV.hd[i],hx-5.5*KP,hy-5.5*KP,11*KP,11*KP);OV.hd[i].classList.remove('bk');
  if(P.mode==='sit'&&P.sit>=1){for(var k=0;k<3;k++){var a=t/260+k*2.094,sx2=hx+Math.cos(a)*7*KP,sy2=hy-7.5*KP+Math.sin(a)*2*KP;g.save();g.translate(sx2,sy2);g.rotate(t/200+k);g.fillStyle=k===1?'#ffffff':'#ffe27a';g.strokeStyle=INK;g.lineWidth=.35*KP;g.beginPath();
@@ -1189,9 +1207,9 @@ function drawWin(t,dt){
  var wk=w.clientWidth/56,H1=document.getElementById('whd'),H2=document.getElementById('whd2');
  function wh(el,i,x,y){if(!wk)return;el.style.cssText='display:grid;--c:'+CARS[i].c+';left:'+((x-5.5)*wk)+'px;top:'+((y+8.5-11)*wk)+'px;width:'+(11*wk)+'px;height:'+(11*wk)+'px;font-size:'+(5*wk)+'px';var key=i+':'+LOGOS[i].length;if(el._i!==key){el._i=key;el.innerHTML=icHTML(i)}}
  function sh(x,w2){q.fillStyle='rgba(30,4,40,.35)';q.beginPath();q.ellipse(x,37.3,w2/2,.9,0,0,6.2832);q.fill()}
- if(winP>=0){sh(17,13);figV(q,PAL[winP],POSES.cheer,17,1,5-j,1);wh(H1,winP,17.5,5-j);H2.style.display='none';
+ if(winP>=0){sh(17,13);wallDrawOutfit(q,winP,'cheer',17,1,5-j,1);wh(H1,winP,17.5,5-j);H2.style.display='none';
   sh(41,10);miniWall(q,41,37.3,t)}
- else{sh(9,13);sh(47,13);figV(q,PAL[0],POSES.idle,9,1,6,1);figV(q,PAL[1],POSES.idle,46,-1,6,1);wh(H1,0,9.5,6);wh(H2,1,46.5,6);
+ else{sh(9,13);sh(47,13);wallDrawOutfit(q,0,'idle',9,1,6,1);wallDrawOutfit(q,1,'idle',46,-1,6,1);wh(H1,0,9.5,6);wh(H2,1,46.5,6);
   sh(28,10);miniWall(q,28,37.3,t)}
  var cc=document.getElementById('cup'),cg=cc.getContext('2d');cg.setTransform(1,0,0,1,0,0);cg.clearRect(0,0,cc.width,cc.height);cg.drawImage(CUP,0,0,cc.width,cc.height);
  var sp=[[.25,.18],[.72,.12],[.62,.42],[.33,.44]][Math.floor(t/220)%4],X=sp[0]*cc.width,Y=sp[1]*cc.height,R=cc.width*.07;
