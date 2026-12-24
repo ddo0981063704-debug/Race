@@ -230,6 +230,13 @@ html.app #fsb{display:none}
 /* иконки сверху всегда 1:1: ширина и высота берутся из одного размера */
 .icons .ic{width:var(--icw);height:var(--icw);min-width:0;max-width:none;aspect-ratio:auto;flex:none}
 .icons .ic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* выбор формы, стадиона, мячей и корзин картинками; все 16 картинок в одном файле, грузятся при открытии настроек */
+.picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 6px}
+.picks button,.picks button.on{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:4px;margin:0;min-width:0;width:auto;height:auto;background:#1a0b2c;border:2px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:none;color:#e9dcf5;font-size:13px;line-height:1.25;text-shadow:none;overflow:hidden;cursor:pointer}
+.picks button i{display:block;width:100%;aspect-ratio:9/5;border-radius:8px;background:#2a1650 url(/gta-thumbs.webp?v=1) no-repeat;background-size:400% 400%}
+.picks button span{display:block;padding:6px 2px 4px;text-align:center}
+.picks button.on{border-color:#ffd354;box-shadow:0 0 0 1px #ffd354,0 0 14px rgba(255,211,84,.35);color:#ffe28a;background:#3a2412}
+.picks button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </style>
 <script src="/commentator.js"></script>
 <script src="/gta-stadiums.js"></script>
@@ -276,36 +283,36 @@ html.app #fsb{display:none}
   <div id="sppl"></div>
   <h3>👕 Экипировка футболистов</h3>
   <p class="hint">Внешний вид обеих команд. Подарки, движения и фото игроков сохраняются.</p>
-  <div class="row trow" id="gta-outfit-options" style="flex-wrap:wrap">
-    <button data-outfit="anime" aria-pressed="false">Anime Pro</button>
-    <button data-outfit="neo" aria-pressed="false">Neo Striker</button>
-    <button data-outfit="aura" aria-pressed="false">Aura Elite</button>
-    <button data-outfit="classic" aria-pressed="false">Классика</button>
+  <div class="picks" id="gta-outfit-options" role="group">
+    <button type="button" data-outfit="anime" aria-pressed="false"><i style="background-position:0 0"></i><span>Anime Pro</span></button>
+    <button type="button" data-outfit="neo" aria-pressed="false"><i style="background-position:33.333% 0"></i><span>Neo Striker</span></button>
+    <button type="button" data-outfit="aura" aria-pressed="false"><i style="background-position:66.667% 0"></i><span>Aura Elite</span></button>
+    <button type="button" data-outfit="classic" aria-pressed="false"><i style="background-position:100% 0"></i><span>Классика</span></button>
   </div>
   <p class="hint" id="gta-outfit-status" aria-live="polite"></p>
   <h3>🏟 Стадион</h3>
-  <div class="row trow" id="gta-stadium-options" style="flex-wrap:wrap">
-    <button data-stadium="neon" aria-pressed="false">Neon Metropolis</button>
-    <button data-stadium="coast" aria-pressed="false">Sunset Coast</button>
-    <button data-stadium="aurora" aria-pressed="false">Aurora Valley</button>
-    <button data-stadium="classic" aria-pressed="false">Классика</button>
+  <div class="picks" id="gta-stadium-options" role="group">
+    <button type="button" data-stadium="neon" aria-pressed="false"><i style="background-position:0 33.333%"></i><span>Neon Metropolis</span></button>
+    <button type="button" data-stadium="coast" aria-pressed="false"><i style="background-position:33.333% 33.333%"></i><span>Sunset Coast</span></button>
+    <button type="button" data-stadium="aurora" aria-pressed="false"><i style="background-position:66.667% 33.333%"></i><span>Aurora Valley</span></button>
+    <button type="button" data-stadium="classic" aria-pressed="false"><i style="background-position:100% 33.333%"></i><span>Классика</span></button>
   </div>
   <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="gta-stadium-snow" checked style="width:auto"> Анимированный снег (Aurora Valley)</label>
   <p class="hint" id="gta-stadium-status" aria-live="polite"></p>
   <h3>⚡ Мячи и эффекты</h3>
-  <div class="row trow" id="gta-ballfx-options" style="flex-wrap:wrap">
-    <button data-ballfx="neon" aria-pressed="false">Neon Strike</button>
-    <button data-ballfx="molten" aria-pressed="false">Molten Power</button>
-    <button data-ballfx="aurora" aria-pressed="false">Aurora Pulse</button>
-    <button data-ballfx="classic" aria-pressed="false">Классика</button>
+  <div class="picks" id="gta-ballfx-options" role="group">
+    <button type="button" data-ballfx="neon" aria-pressed="false"><i style="background-position:0 66.667%"></i><span>Neon Strike</span></button>
+    <button type="button" data-ballfx="molten" aria-pressed="false"><i style="background-position:33.333% 66.667%"></i><span>Molten Power</span></button>
+    <button type="button" data-ballfx="aurora" aria-pressed="false"><i style="background-position:66.667% 66.667%"></i><span>Aurora Pulse</span></button>
+    <button type="button" data-ballfx="classic" aria-pressed="false"><i style="background-position:100% 66.667%"></i><span>Классика</span></button>
   </div>
   <p id="gta-ballfx-status" class="hint" aria-live="polite"></p>
   <h3>🧺 Корзины</h3>
-  <div class="row trow" id="gta-basket-options" style="flex-wrap:wrap">
-    <button data-basket="neon" aria-pressed="false">Neon Cage</button>
-    <button data-basket="sunset" aria-pressed="false">Sunset Trophy</button>
-    <button data-basket="frost" aria-pressed="false">Frost Core</button>
-    <button data-basket="classic" aria-pressed="false">Классика</button>
+  <div class="picks" id="gta-basket-options" role="group">
+    <button type="button" data-basket="neon" aria-pressed="false"><i style="background-position:0 100%"></i><span>Neon Cage</span></button>
+    <button type="button" data-basket="sunset" aria-pressed="false"><i style="background-position:33.333% 100%"></i><span>Sunset Trophy</span></button>
+    <button type="button" data-basket="frost" aria-pressed="false"><i style="background-position:66.667% 100%"></i><span>Frost Core</span></button>
+    <button type="button" data-basket="classic" aria-pressed="false"><i style="background-position:100% 100%"></i><span>Классика</span></button>
   </div>
   <p class="hint" id="gta-basket-status" aria-live="polite"></p>
   <h3>⚽ Очки за мяч</h3>

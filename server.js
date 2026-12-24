@@ -213,6 +213,7 @@ const server = http.createServer((req, res) => {
   if (/^\/gta-ballfx\/spin-(neon|molten|aurora)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
   // Original Football Battle GTA baskets.
   if (url.pathname === '/gta-baskets.js') return serve(req, res, path.join(__dirname, 'gta-baskets.js'), 'application/javascript; charset=utf-8');
+  if (url.pathname === '/gta-thumbs.webp') return serve(req, res, path.join(__dirname, 'gta-thumbs.webp'), 'image/webp', 'public, max-age=86400');
   if (url.pathname === '/gta-baskets/frames.webp') return serve(req, res, path.join(__dirname, 'gta-baskets', 'frames.webp'), 'image/webp', 'public, max-age=86400');
   if (url.pathname === '/commentator.js') return serve(req, res, path.join(__dirname, 'commentator.js'), 'application/javascript; charset=utf-8');
   if (url.pathname === '/music.js') return serve(req, res, path.join(__dirname, 'music.js'), 'application/javascript; charset=utf-8');
