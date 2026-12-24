@@ -134,7 +134,7 @@
   } else {
     E.innerHTML = '<div class="toasts" id="engT"></div><div class="tf" id="engTop"><h4>TOP FANS</h4><div></div><div></div><div></div></div><div class="hint" id="engH"></div>';
   }
-  var HUD_HOME = G.id === 'gta' && typeof G.hudHintHost === 'function' ? G.hudHintHost() : null; /* GTA HUD home (opt-in) */
+  var HUD_HOME = (G.id === 'gta' || G.id === 'wall') && typeof G.hudHintHost === 'function' ? G.hudHintHost() : null; /* GTA HUD home (opt-in) */
   var NEST = null, SB = STRIP ? null : (HUD_HOME || $('stand'));
   if (SB) { NEST = document.createElement('div'); NEST.id = 'engN'; SB.appendChild(NEST); }
   /* где стоит окно подсказок, если его не двигали: на поле (по умолчанию) или на трибуне под полем — выбирается в настройках */

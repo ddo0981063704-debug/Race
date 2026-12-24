@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-gta-hud="1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -253,6 +253,135 @@ html.app #fsb{display:none}
 <script src="/wall-steel.js?v=1"></script>
 <!-- WALL FX STEEL ELECTRIC SHOCKWAVE V1 -->
 <script src="/wall-fx.js?v=1"></script>
+<style id="wall-hud-css">
+/* Интерфейс Arena Max x Sports Broadcast, перенесён из gta.html. Действует только при data-gta-hud на <html>. */
+html[data-gta-hud="1"] {--hud-chat:20vh;--hud-cut:10px;--hud-gold:#ffe097;--hud-ink:#0c0920}
+html[data-gta-hud="1"] body {gap:4px;padding-left:5px;padding-right:5px;padding-bottom:max(var(--hud-chat),env(safe-area-inset-bottom,0px));}
+@supports(height:100dvh){html[data-gta-hud="1"] {--hud-chat:20dvh}}
+@media(max-height:660px){html[data-gta-hud="1"]{--hud-chat:15vh}html[data-gta-hud="1"] body{padding-top:min(max(var(--top,110px),env(safe-area-inset-top,0px)),16vh)}}
+@media(orientation:landscape){html[data-gta-hud="1"]{--hud-chat:7vh}}
+/* Keep all real control IDs, player logos, rank badges, state classes and handlers. */
+html[data-gta-hud="1"] #icons {
+  --hh:calc(28px + var(--ich,56px)*.5);height:var(--hh);grid-template-rows:minmax(0,1fr);--icw:calc(10px + var(--ich,56px)*.5);
+  display:grid;grid-template-columns:var(--icw) minmax(0,1fr) minmax(56px,20%) minmax(0,1fr) var(--icw);
+  gap:5px;padding:4px 8px;align-items:center;background:transparent;border:0;border-radius:0;box-shadow:none;isolation:isolate;
+}
+html[data-gta-hud="1"] #icons.off{display:none}
+html[data-gta-hud="1"] #icons::before,html[data-gta-hud="1"] #icons::after{
+  content:"";position:absolute;pointer-events:none;z-index:-1;clip-path:polygon(0 50%,3% 0,40% 0,43% 5%,57% 5%,60% 0,97% 0,100% 50%,97% 100%,60% 100%,57% 95%,43% 95%,40% 100%,3% 100%)
+}
+html[data-gta-hud="1"] #icons::before{inset:0;background:linear-gradient(90deg,#ff346c,#ff92ab 27%,#acb4cf 46%,#acb4cf 54%,#53d7ff 73%,#148cff)}
+html[data-gta-hud="1"] #icons::after{inset:2px;background:linear-gradient(105deg,#450c25,#11091d 40%,#0a1528 60%,#073854)}
+html[data-gta-hud="1"] #ic0{order:0}
+html[data-gta-hud="1"] #gg0{order:1}
+html[data-gta-hud="1"] #rsc{order:2}
+html[data-gta-hud="1"] #gg1{order:3}
+html[data-gta-hud="1"] #ic1{order:4}
+html[data-gta-hud="1"] #icons .ic,html[data-gta-hud="1"] #icons .ic img{border-radius:50%}
+html[data-gta-hud="1"] #icons .ic i{padding:1px 3px;font-size:9px;right:-2px;bottom:-2px}
+html[data-gta-hud="1"] #icons .gg{display:grid;grid-template-columns:auto auto;grid-template-rows:auto 9px;gap:2px 4px;align-items:center;width:100%;min-width:0;height:auto;overflow:visible;border:none;border-radius:0;background:none;box-shadow:none;padding:0}
+html[data-gta-hud="1"] #icons .gg::before{content:"";grid-column:1/3;grid-row:2;align-self:stretch;border:1px solid var(--c);border-radius:8px;background:#080a17;box-shadow:0 0 5px color-mix(in srgb,var(--c) 40%,transparent)}
+html[data-gta-hud="1"] #icons .gg b{position:static;grid-column:1/3;grid-row:2;justify-self:start;align-self:stretch;height:auto;max-width:100%;border-radius:8px;box-shadow:0 0 5px var(--c);transition:width .35s ease;background:linear-gradient(#fff7,var(--c) 35%,var(--c))}
+html[data-gta-hud="1"] #icons .gg span,html[data-gta-hud="1"] #icons .gg em{position:static;transform:none;font-family:var(--disp);line-height:1;font-size:clamp(9px,2.8vw,13px);background:none;padding:0;white-space:nowrap}
+html[data-gta-hud="1"] #icons .gg em{grid-row:1;grid-column:1;text-align:left}
+html[data-gta-hud="1"] #icons .gg span{grid-row:1;grid-column:2;text-align:right}
+html[data-gta-hud="1"] #rsc{min-width:0;gap:1px}
+html[data-gta-hud="1"] #rsc b{font-size:min(5.5vw,calc(var(--hh)*.4));line-height:1}
+html[data-gta-hud="1"] #rsc small{order:1;line-height:1;font-size:min(2.8vw,calc(var(--hh)*.2));letter-spacing:.5px;color:#ffe071}
+html[data-gta-hud="1"] #rsc em{order:2;gap:3px}
+html[data-gta-hud="1"] #rsc em i{width:min(6px,calc(var(--hh)*.11));height:min(6px,calc(var(--hh)*.11));border-width:1px}
+/* Arena geometry remains responsive; never squeeze/scale canvas using CSS transforms. */
+html[data-gta-hud="1"] #track{border:1px solid #b9bcce;border-bottom-color:#e6b659;background:#090817;box-shadow:inset 0 0 0 1px #242a3f;border-radius:8px;min-height:96px}
+html[data-gta-hud="1"] #cv,html[data-gta-hud="1"] #ovl{border-radius:6px}
+html[data-gta-hud="1"].fixtrk #track{flex:0 1 var(--th,50vh);height:var(--th,50vh)}
+html[data-gta-hud="1"].fixtrk .grid {flex:none;overflow:visible}
+/* Live TOP FANS: on a dedicated reserved strip below the scores, not over the stadium. */
+html[data-gta-hud="1"] #eng .tf{
+  position:absolute;left:3px;right:3px;top:calc(var(--gta-board-y,30px) + 1px);width:auto;height:calc(var(--gta-fans-h,24px) - 2px);margin:0;
+  padding:1px 6px;border:1px solid #e0b763;border-radius:5px;background:linear-gradient(#18142b,#0b0918);box-shadow:none;align-items:center;gap:3px;grid-template-columns:auto repeat(3,minmax(0,1fr));overflow:hidden;
+}
+html[data-gta-hud="1"] #eng .tf.on{display:grid}
+html[data-gta-hud="1"] #eng .tf h4{margin:0;font-size:clamp(9px,2.8vw,14px);color:#ffe179;letter-spacing:0;white-space:nowrap}
+html[data-gta-hud="1"] #eng .tf div{display:flex;min-width:0;gap:2px;border-left:1px solid #ffffff2c;padding-left:3px;font-size:clamp(8px,2.45vw,12px);font-family:var(--disp);line-height:1.15;white-space:nowrap}
+html[data-gta-hud="1"] #eng .tf div i{width:5px;height:5px}
+html[data-gta-hud="1"] #eng .tf div s{min-width:0;flex:1}
+html[data-gta-hud="1"] #eng .tf div u{flex:none}
+html[data-gta-hud="1"] #eng .tf div:empty{display:none}
+/* The live engagement module still creates/owns all actual values. The new home is an independent row. */
+html[data-gta-hud="1"] #gtaHudHints{display:none;flex:none;position:relative;height:clamp(68px,19.5vw,90px);min-width:0}
+html[data-gta-hud="1"] #gtaHudHints:has(#engN > #engH){display:block}
+html[data-gta-hud="1"] #gtaHudHints #engN{position:absolute;inset:0;container-type:normal;--u:clamp(2.4px,.86vw,4.5px)}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint.hint{
+  position:absolute;inset:0;width:100%;height:100%;transform:none;display:grid;
+  grid-template-columns:minmax(0,21%) minmax(0,1fr) minmax(0,21%);gap:4px;align-items:center;
+  background:linear-gradient(180deg,#191025,#0c0919);border:0;border-radius:3px;box-shadow:none;
+  padding:2px 0;margin:0;animation:none;
+}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .hc{grid-column:2;grid-row:1;min-width:0;color:#fff;text-align:center;max-height:100%;overflow:hidden}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .sd{position:static;inset:auto;width:100%;display:block;min-width:0}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .sl{grid-column:1;grid-row:1}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .sr{grid-column:3;grid-row:1}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .em{
+  display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:2px;align-items:center;
+  border:1px solid var(--c);border-radius:5px;background:linear-gradient(#24203a,#0b0d1d);
+  padding:4px 2px;box-shadow:inset 0 0 7px color-mix(in srgb,var(--c) 30%,transparent);
+}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .em .t,html[data-gta-hud="1"] #gtaHudHints #engN .hint .em .f{font:700 clamp(9px,2.7vw,13px)/1.05 var(--disp);white-space:nowrap;text-align:center}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .em .bar{height:3px;margin:0 3px}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .rot p{font-size:clamp(8px,calc(2.55vw * var(--fa,1)),14px);line-height:1.05;white-space:normal;overflow-wrap:break-word;letter-spacing:0}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .jn{margin:2px 0 0;padding:2px 0 0;border-top:1px solid #ca9c5860}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .jn p{font-size:clamp(8px,calc(2.35vw * var(--fb,1)),13px);line-height:1.05;white-space:normal}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint .jn p.jk{font-size:clamp(11px,calc(3.35vw * var(--fb,1)),18px);white-space:nowrap;margin:1px 0 0;line-height:1}
+html[data-gta-hud="1"] #gtaHudHints #engN .hint.bare .hc{visibility:hidden}
+/* Six gift buttons: actual gift icon + tier ball ONLY. No numeric point badge. */
+html[data-gta-hud="1"] .grid{flex:none;zoom:1}
+html[data-gta-hud="1"] .grid>.card{padding:0;background:transparent;border:0;border-radius:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+html[data-gta-hud="1"] #gifts{gap:5px;margin:0 0 4px}
+html[data-gta-hud="1"] #gifts .row{gap:4px;padding:0;border:none}
+html[data-gta-hud="1"] #gifts button{height:clamp(40px,calc(13.4vw * var(--bs,1)),92px);min-height:0;flex:1 1 0;margin:0;padding:4px;gap:0;isolation:isolate;box-shadow:none;border:none;border-radius:0;background:none}
+html[data-gta-hud="1"] #gifts button::before,html[data-gta-hud="1"] #gifts button::after{content:"";position:absolute;pointer-events:none;z-index:-1;clip-path:polygon(16% 0,84% 0,100% 16%,100% 84%,84% 100%,16% 100%,0 84%,0 16%)}
+html[data-gta-hud="1"] #gifts button::before{inset:0;background:linear-gradient(145deg,#fff0b5,#b07831 28%,#ffe6a5 45%,#8e5a29 72%,#ffe0a2)}
+html[data-gta-hud="1"] #gifts button::after{inset:2px;background:linear-gradient(160deg,var(--l),var(--b) 20%,#0b0a1b 50%,var(--d))}
+html[data-gta-hud="1"] #gifts button .pp{display:none!important}
+html[data-gta-hud="1"] #gifts button img:not(.bl){width:76%;max-width:65px;height:auto;aspect-ratio:1;object-fit:contain;filter:drop-shadow(0 2px 3px #0009)}
+html[data-gta-hud="1"] #gifts button img.bl{top:5px;right:6px;max-width:33%}
+html[data-gta-hud="1"] #gifts button img.bl0{width:clamp(11px,3.4vw,19px)}
+html[data-gta-hud="1"] #gifts button img.bl1{width:clamp(15px,4.1vw,24px)}
+html[data-gta-hud="1"] #gifts button img.bl2{width:clamp(19px,5vw,30px)}
+html[data-gta-hud="1"] #gifts button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+html[data-gta-hud="1"] #gifts button:active{filter:brightness(1.3);transform:translateY(1px);box-shadow:none}
+/* Operator controls remain touch targets; no changing behavior. */
+html[data-gta-hud="1"] .frow{height:clamp(34px,9vw,42px);margin-top:0;gap:2px;align-items:stretch;padding:1px 4px;background:linear-gradient(#232139,#0b0918);border:1px solid #8389a7;border-radius:5px;box-shadow:none}
+html[data-gta-hud="1"] .frow .feed{padding:0 4px;min-height:0;border:none;border-radius:0;background:none;font-size:10px}
+html[data-gta-hud="1"] .frow .feed .vw{gap:3px}
+html[data-gta-hud="1"] .frow .vw .eye{width:14px;height:14px}
+html[data-gta-hud="1"] .frow .vw b{font-size:15px;min-width:0}
+html[data-gta-hud="1"] .frow button{margin:0;flex:0 0 auto;min-width:34px;min-height:0;height:auto;padding:0 5px;font-size:17px;line-height:1;border:0;border-left:1px solid #aab0d833;border-radius:0;box-shadow:none;background:transparent;text-shadow:none;color:#fff}
+html[data-gta-hud="1"] .frow #autob{min-width:44px;background:linear-gradient(160deg,#be284f,#68122f);border:1px solid #ff6b8c;border-radius:4px}
+html[data-gta-hud="1"] .frow #autob.on{background:linear-gradient(#14674d,#073527);border-color:#47d7a3}
+html[data-gta-hud="1"] .frow #setb{min-width:46px;gap:4px;font-size:20px}
+html[data-gta-hud="1"] .frow #engvb.off{opacity:.85;background:transparent}
+html[data-gta-hud="1"] .frow #engtb{min-width:34px}
+html[data-gta-hud="1"] .frow #imgdone{font-size:10px;padding:0 2px;min-width:0}
+html[data-gta-hud="1"] .frow #autob,html[data-gta-hud="1"] .frow #setb,html[data-gta-hud="1"] .frow #engvb,html[data-gta-hud="1"] .frow #engtb,html[data-gta-hud="1"] .frow #imgdone{min-height:0;margin:0;align-self:stretch}
+html[data-gta-hud="1"] .frow .led{width:7px;height:7px}
+html[data-gta-hud="1"] .frow button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+@media(max-width:340px){html[data-gta-hud="1"] #icons{gap:3px;padding:3px 5px}html[data-gta-hud="1"] .frow button{min-width:30px;padding:0 3px}html[data-gta-hud="1"] .frow #setb{min-width:36px}html[data-gta-hud="1"] .frow #autob{min-width:37px}}
+
+</style>
+<script>
+/* Новый интерфейс: один раз ставим раскладку, как в футболе GTA. Прежняя сохраняется в wallHudPrev; матч, подарки и размеры игроков/стены не трогаем */
+(function(){try{
+ if(localStorage.getItem('wallHud1')==='1')return;
+ var keys=['wallTrk','wallBtn','wallIcons','wallStand','eng_wall'],old={},eg;
+ keys.forEach(function(k){old[k]=localStorage.getItem(k)});
+ try{eg=JSON.parse(old.eng_wall||'null')||{}}catch(e){eg={}}
+ if(!localStorage.getItem('wallHudPrev'))localStorage.setItem('wallHudPrev',JSON.stringify(old));
+ localStorage.setItem('wallTrk','0');localStorage.setItem('wallBtn','100');localStorage.setItem('wallIcons','56');localStorage.setItem('wallStand','0');
+ eg.hp=null;eg.tp=null;eg.hs=1;eg.ts=1;eg.under=true;localStorage.setItem('eng_wall',JSON.stringify(eg));
+ localStorage.setItem('wallHud1','1');
+}catch(e){}})();
+</script>
 </head>
 <body>
 
@@ -262,6 +391,7 @@ html.app #fsb{display:none}
 
 <div class="stand pxf" id="stand"><canvas id="scv" width="10" height="10"></canvas><div class="banner" id="bnr"><div class="ttl" id="ttl" title="Нажмите, чтобы изменить надпись">PUSH</div></div></div>
 
+<div id="gtaHudHints"></div>
 <div class="grid">
   <div class="card pxf">
     <div id="gifts"></div>
@@ -321,7 +451,7 @@ html.app #fsb{display:none}
   <div class="row trow"><input type="range" id="topr" min="0" max="250" step="5" class="rng"><span class="tst" id="topv"></span></div>
   <h3>🔝 Размер иконок игроков (сверху)</h3>
   <p class="hint">0 — иконки скрыты.</p>
-  <div class="row trow"><input type="range" id="icr" min="0" max="160" step="4" class="rng"><span class="tst" id="icv"></span></div>
+  <div class="row trow"><input type="range" id="icr" min="0" max="80" step="4" class="rng"><span class="tst" id="icv"></span></div>
   <h3>🏟 Размер поля</h3>
   <p class="hint">«Авто» — поле занимает всё свободное место. Если сделать поле больше, панель кнопок можно прокручивать.</p>
   <div class="row trow"><input type="range" id="trkr" min="0" max="85" step="1" class="rng"><span class="tst" id="trkv"></span></div>
@@ -625,7 +755,7 @@ var SKIN=['#f6cfa8','#e8b48a','#c88a5a','#8a5634','#ffe0c4'],HAIR=['#2a1a10','#5
 function bR(t){return Math.max(3,Math.round(BD[t]*KP))/2}
 function buildScene(){
  if(window.WallFX)WallFX.clear();
- SB=41;Yg=GH-Math.max(4,Math.round(GH*.055));
+ SB=41+Math.max(18,Math.round(24*GW/Math.max(1,cv.clientWidth)));Yg=GH-Math.max(4,Math.round(GH*.055));
  K=Math.max(1,Math.min(4,(Yg-SB-14)/56,GW/105));
  KP=K*PSC;KB=K*BSC;kb=Math.max(1,Math.round(KB));
  WW=Math.max(6,Math.round(12*KB));WH=Math.min(Yg-SB-2,Math.max(47*KP,46*KB));
@@ -1133,7 +1263,7 @@ function ovBuild(){if(OV.box)return;OV.box=document.getElementById('ovl');
  for(var i=0;i<2;i++){['hd','sq'].forEach(function(k){var d=document.createElement('div');d.className='oi '+k;d.style.setProperty('--c',CARS[i].c);OV.box.appendChild(d);OV[k][i]=d})}}
 function ovUI(i){ovBuild();OV.hd[i].innerHTML=OV.sq[i].innerHTML=icHTML(i)}
 var PK=1;
-function ovPos(){ovBuild();PK=GW?cv.clientWidth/GW:1;var b=OV.box;b.style.left=cv.offsetLeft+'px';b.style.top=cv.offsetTop+'px';b.style.width=cv.clientWidth+'px';b.style.height=cv.clientHeight+'px'}
+function ovPos(){ovBuild();PK=GW?cv.clientWidth/GW:1;var b=OV.box;b.style.setProperty('--gta-board-y',(41*PK)+'px');b.style.setProperty('--gta-fans-h',Math.max(0,(SB-41)*PK)+'px');b.style.left=cv.offsetLeft+'px';b.style.top=cv.offsetTop+'px';b.style.width=cv.clientWidth+'px';b.style.height=cv.clientHeight+'px'}
 function place(el,x,y,w,h){var k=PK||1,X=Math.round(x*k),Y=Math.round(y*k),W=Math.round(w*k),H=Math.round(h*k);
  /* в DOM пишем только то, что реально изменилось: позицию — через transform, размер — только при изменении */
  if(el._x!==X||el._y!==Y){el._x=X;el._y=Y;el.style.transform='translate3d('+X+'px,'+Y+'px,0)'}
@@ -1173,7 +1303,7 @@ function icBuild(){var box=document.getElementById('icons');if(box.children.leng
  CARS.forEach(function(o,i){var gg=document.createElement('div');gg.className='gg g'+i;gg.id='gg'+i;gg.style.setProperty('--c',o.c);gg.innerHTML='<b></b><em>WIN</em><span>0%</span>';box.appendChild(gg)})}
 var GGV=[-1,-1];
 function ggStep(){for(var i=0;i<2;i++){var f=Math.min(1,dispF[i]/GOAL),v=Math.round(f*1000);if(v===GGV[i])continue;GGV[i]=v;var e=document.getElementById('gg'+i);if(!e)continue;
- e.firstChild.style.height=(f*100).toFixed(1)+'%';e.lastChild.textContent=Math.floor(f*100)+'%';e.classList.toggle('hot',f>=.8)}}
+ e.firstChild.style.width=(f*100).toFixed(1)+'%';e.lastChild.textContent=Math.floor(f*100)+'%';e.classList.toggle('hot',f>=.8)}}
 function icUI(i){icBuild();var d=document.getElementById('ic'+i);if(!d)return;var sp=d.firstChild;
  if(LOGOS[i]){if(sp.tagName!=='IMG'){var im=document.createElement('img');im.alt='';d.replaceChild(im,sp);sp=im}sp.src=LOGOS[i]}
  else if(sp.tagName==='IMG'){var s2=document.createElement('span');s2.textContent=i+1;d.replaceChild(s2,sp)}
@@ -1265,7 +1395,7 @@ function build(){
   GIFTS[i].forEach(function(x,j){
    var b=document.createElement('button');
    b.className='t'+j;b.id='gb'+i+'_'+j;b.style.setProperty('--b',shade(o.c,.78));b.style.setProperty('--l',lite(o.c,.38));b.style.setProperty('--d',shade(o.c,.42));
-   b.innerHTML='<img alt="" src="'+pixEmoji(x.n.split(' ')[0])+'"><span class="pp">'+x.p+'</span><img class="bl bl'+j+'" alt="" src="'+BALLUI[j]+'"><i class="x">×</i>';b.title=x.n;
+   b.innerHTML='<img alt="" src="'+pixEmoji(x.n.split(' ')[0])+'"><span class="pp">'+x.p+'</span><img class="bl bl'+j+'" alt="" src="'+BALLUI[j]+'"><i class="x">×</i>';b.title=x.n;b.setAttribute('aria-label',x.n);
    b.querySelector('.x').onclick=function(e){e.stopPropagation();setGiftImg(i,j,'',true)};
    b.onclick=function(){
     if(document.body.classList.contains('editimg')){pickGiftImg(i,j);return}
@@ -1727,6 +1857,7 @@ build();start();ttInit();requestAnimationFrame(loop);
 /* вовлечение зрителей: лайки, комменты, подписки, репосты, подсказки EN+RU (общий модуль engage.js) */
 window.ENGAGE_GAME={id:'wall',mode:'field',style:'gta',
  host:function(){return document.getElementById('ovl')},
+ hudHintHost:function(){return document.getElementById('gtaHudHints')},
  n:function(){return 2},color:function(i){return CARS[i].c},en:function(i){return CARS[i].en},label:function(i){return LABELS[i]},
  free:function(u,i){gift(u,i,0,1)},canFree:function(i,cap){return !!pts&&pts[i]+PTS[0]<=GOAL*cap},
  freeWord:'PUSH',freeShortRu:'ТОЛЧОК',freeRu:'бесплатный толчок',freeSay:['push','бесплатный толчок'],
@@ -1737,5 +1868,14 @@ window.ENGAGE_GAME={id:'wall',mode:'field',style:'gta',
 <script>window.MUSIC_GAME={id:'wall',main:'insistent',tense:'eye-of-the-storm',win:'win-sax'};</script>
 <script src="/music.js"></script>
 <script src="/settings.js"></script>
+<script>
+/* GTA HUD: длинная подсказка целиком помещается в полосу под полем — текст уменьшается ровно на сколько нужно */
+(function(){var host=document.getElementById('gtaHudHints'),busy=0;if(!host)return;
+ function fit(){busy=0;var c=document.querySelector('#engH .hc');if(!c)return;c.style.zoom='';if(!host.contains(c))return;
+  var h=host.clientHeight-4,z=1;for(var i=0;i<6&&h>20&&c.scrollHeight*z>h+1;i++){z=Math.max(.45,z*Math.min(.96,h/(c.scrollHeight*z)));c.style.zoom=z.toFixed(3)}}
+ function ask(){if(!busy)busy=requestAnimationFrame(fit)}
+ new MutationObserver(ask).observe(host,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['class']});
+ window.addEventListener('resize',ask);document.addEventListener('input',ask);document.addEventListener('click',ask);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(ask);setInterval(ask,1500);ask()})();
+</script>
 </body>
 </html>
