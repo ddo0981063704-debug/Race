@@ -205,6 +205,8 @@ const server = http.createServer((req, res) => {
   // WALL OUTFITS 1/5
   if (url.pathname === '/wall-thumbs.webp') return serve(req, res, path.join(__dirname, 'wall-thumbs.webp'), 'image/webp', 'public, max-age=86400');
   if (url.pathname === '/wall-outfits.js') return serve(req, res, path.join(__dirname, 'wall-outfits.js'), 'application/javascript; charset=utf-8');
+  // WALL FX STEEL ELECTRIC SHOCKWAVE V1
+  if (url.pathname === '/wall-fx.js') return serve(req, res, path.join(__dirname, 'wall-fx.js'), 'application/javascript; charset=utf-8');
   if (/^\/wall-outfits\/(athlete|exo)_(red|blue)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
   // WALL ARENAS 2/6
   if (url.pathname === '/wall-arena-thumbs.webp') return serve(req, res, path.join(__dirname, 'wall-arena-thumbs.webp'), 'image/webp', 'public, max-age=86400');
