@@ -3,16 +3,33 @@
 'use strict';
 var ids=['neon','molten','aurora','classic'],names={neon:'Neon Strike',molten:'Molten Power',aurora:'Aurora Pulse',classic:'Классика'};
 var selected='neon',ready=false,failed=false,atlas=null,events=[],serial=0,cell=256,core=248,tau=Math.PI*2;
+ /* GTA_CLASSIC_AXIS_SPIN_V2 */
+ var spinFrames=64,spinCell=112,spinCore=104,spinSheets={},spinReady={},spinFailed={};
+ function loadSpin(id){if(id==='classic'||spinSheets[id])return;var im=new root.Image();spinSheets[id]=im;
+  im.onload=function(){spinReady[id]=im.naturalWidth===spinCell*8&&im.naturalHeight===spinCell*8*3;spinFailed[id]=!spinReady[id];if(selected===id)notify()};
+  im.onerror=function(){spinFailed[id]=true;if(selected===id)notify()};
+  im.src='/gta-ballfx/spin-'+id+'.webp?v=2'
+ }
+
 try{var saved=root.localStorage.getItem('viceBallFx');if(ids.indexOf(saved)>=0)selected=saved}catch(e){}
 var colors={neon:['#1166ed','#24daff','#f4fbff','#ff456d'],molten:['#b52c17','#ff721a','#fff2a5','#ffd545'],aurora:['#6548f6','#20e6f3','#effeff','#d172ff']};
 function active(){return ready&&selected!=='classic'}
 function get(){return selected}
 function notify(){refresh();try{root.dispatchEvent(new root.Event('gta-ballfx-change'))}catch(e){}}
 function refresh(){var row=root.document.getElementById('gta-ballfx-options');if(row)row.querySelectorAll('button').forEach(function(b){var on=b.dataset.ballfx===selected;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
-var el=root.document.getElementById('gta-ballfx-status');if(el)el.textContent=selected==='classic'?'Исходные мячи и эффекты':ready?'':failed?'Не удалось загрузить спрайты: включены исходные мячи.':'Загрузка мячей…'}
-function load(){if(atlas)return;atlas=new root.Image();atlas.onload=function(){ready=atlas.naturalWidth===cell*3&&atlas.naturalHeight===cell*3;failed=!ready;notify()};atlas.onerror=function(){failed=true;notify()};atlas.src='/gta-ballfx/balls.webp?v=1'}
-function select(id){if(ids.indexOf(id)<0)return false;selected=id;events=[];try{root.localStorage.setItem('viceBallFx',id)}catch(e){}notify();return true}
-function ball(g,x,y,r,a,tier){if(!active()||!(r>0)||tier<0||tier>2)return false;var row=ids.indexOf(selected);g.save();g.translate(x,y);g.rotate(a||0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';var d=2*r*cell/core;g.drawImage(atlas,tier*cell,row*cell,cell,cell,-d/2,-d/2,d,d);g.restore();return true}
+var el=root.document.getElementById('gta-ballfx-status');if(el)el.textContent=selected==='classic'?'Исходные мячи и эффекты':(failed||spinFailed[selected])?'Вращение не загрузилось — используются классические мячи.':(ready&&spinReady[selected])?'':'Загрузка объёмного вращения…'}
+function load(){loadSpin(selected);if(atlas)return;atlas=new root.Image();atlas.onload=function(){ready=atlas.naturalWidth===cell*3&&atlas.naturalHeight===cell*3;failed=!ready;notify()};atlas.onerror=function(){failed=true;notify()};atlas.src='/gta-ballfx/balls.webp?v=1'}
+function select(id){if(ids.indexOf(id)<0)return false;selected=id;events=[];loadSpin(id);try{root.localStorage.setItem('viceBallFx',id)}catch(e){}notify();return true}
+function ball(g,x,y,r,a,tier){
+  if(!active()||!(r>0)||tier<0||tier>2||!spinReady[selected])return false;
+  // Same signed angle in radians as the original vector ballV: side, speed and
+  // timing remain unchanged. No canvas rotation of the entire image.
+  var phase=((Number.isFinite(a)?a:0)%tau+tau)%tau;
+  var frame=Math.round(phase*spinFrames/tau)%spinFrames,d=2*r*spinCell/spinCore;
+  g.save();g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  g.drawImage(spinSheets[selected],(frame%8)*spinCell,(tier*8+Math.floor(frame/8))*spinCell,spinCell,spinCell,x-d/2,y-d/2,d,d);
+  g.restore();return true
+ }
 function rand(n){var a=Math.sin(n*127.1+13.31)*43758.5453;return a-Math.floor(a)}
 function rgba(hex,a){return 'rgba('+parseInt(hex.slice(1,3),16)+','+parseInt(hex.slice(3,5),16)+','+parseInt(hex.slice(5,7),16)+','+Math.max(0,Math.min(1,a)).toFixed(3)+')'}
 function line(g,pts,col,w,alpha){if(pts.length<2)return;g.strokeStyle=rgba(col,alpha);g.lineWidth=Math.max(.12,w);g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(pts[0].x,pts[0].y);for(var i=1;i<pts.length;i++)g.lineTo(pts[i].x,pts[i].y);g.stroke()}
