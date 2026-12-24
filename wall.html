@@ -233,7 +233,7 @@ html.app #fsb{display:none}
 /* выбор экипировки картинками */
 .picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 6px}
 .picks button,.picks button.on{display:flex;flex-direction:column;align-items:stretch;gap:0;padding:4px;margin:0;min-width:0;width:auto;height:auto;background:#1a0b2c;border:2px solid rgba(255,255,255,.18);border-radius:12px;box-shadow:none;color:#e9dcf5;font-size:13px;line-height:1.25;text-shadow:none;overflow:hidden;cursor:pointer}
-.picks button i{display:block;width:100%;aspect-ratio:9/5;border-radius:8px;background:#2a1650 url(/wall-thumbs.webp?v=1) no-repeat;background-size:300% 100%}
+.picks button i{display:block;width:100%;aspect-ratio:9/5;border-radius:8px;background:#2a1650 url(/wall-thumbs.webp?v=2) no-repeat;background-size:300% 100%}
 .picks button span{display:block;padding:6px 2px 4px;text-align:center}
 .picks button.on{border-color:#ffd354;box-shadow:0 0 0 1px #ffd354,0 0 14px rgba(255,211,84,.35);color:#ffe28a;background:#3a2412}
 .picks button:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -242,6 +242,13 @@ html.app #fsb{display:none}
 <!-- WALL OUTFITS 1/5 -->
 <!-- WALL OUTFITS FOOTBALL FRAME ENGINE V3 -->
 <script src="/wall-outfits.js?v=3"></script>
+<!-- WALL ARENAS 2/6 -->
+<style id="wall-arena-picks-css">
+#wall-arena-options i{background-image:url(/wall-arena-thumbs.webp?v=1)}
+</style>
+<script src="/wall-arenas.js?v=1"></script>
+<!-- WALL STEEL 1 TALL -->
+<script src="/wall-steel.js?v=1"></script>
 </head>
 <body>
 
@@ -284,6 +291,9 @@ html.app #fsb{display:none}
   <p class="hint">Меняется только внешний вид обеих команд. Фото игроков, толчки, очки и анимационные состояния сохраняются.</p>
   <div class="picks" id="wall-outfit-options" role="group"><button type="button" data-wall-outfit="athlete"><i style="background-position:0% 0"></i><span>Athlete · 1</span></button><button type="button" data-wall-outfit="exo"><i style="background-position:50% 0"></i><span>Exosuit · 5</span></button><button type="button" data-wall-outfit="classic"><i style="background-position:100% 0"></i><span>Классика</span></button></div>
   <p class="hint" id="wall-outfit-status" aria-live="polite"></p>
+  <h3>🏟 Арена</h3>
+  <div class="picks" id="wall-arena-options" role="group" aria-label="Арена"><button type="button" data-arena="foundry"><i aria-hidden="true" style="background-position:0% 0"></i><span>Industrial Foundry</span></button><button type="button" data-arena="harbor"><i aria-hidden="true" style="background-position:50% 0"></i><span>Harbor Night</span></button><button type="button" data-arena="classic"><i aria-hidden="true" style="background-position:100% 0"></i><span>Классика</span></button></div>
+  <p class="hint" id="wall-arena-status" aria-live="polite"></p>
   <h3>💥 Очки за подарок</h3>
   <p class="hint">Чем дороже подарок, тем больше очков и тем сильнее толчок. Стена стоит ровно там, где граница полосы прогресса: у кого больше очков, тот продавил её дальше на сторону соперника. Цель — <span class="goalv">5 000</span> очков.</p>
   <div class="row trow ptrow" id="ptrow"></div>
@@ -613,7 +623,7 @@ function buildScene(){
  SB=41;Yg=GH-Math.max(4,Math.round(GH*.055));
  K=Math.max(1,Math.min(4,(Yg-SB-14)/56,GW/105));
  KP=K*PSC;KB=K*BSC;kb=Math.max(1,Math.round(KB));
- WW=Math.max(6,Math.round(12*KB));WH=Math.min(Yg-SB-2,Math.max(26*KP,46*KB));
+ WW=Math.max(6,Math.round(12*KB));WH=Math.min(Yg-SB-2,Math.max(47*KP,46*KB));
  CT=SB+4;CB=Math.max(CT+14,Math.round(SB+(Yg-SB)*.42));PT=CB+7;
  PX=[Math.round(GW*.27),Math.round(GW*.73)];
  NTAGS={};NICKS={};WALLC=null;
@@ -985,10 +995,10 @@ function wallCache(){var key=WW+'|'+Math.round(WH)+'|'+RS+'|'+CARS[0].c+CARS[1].
   g.strokeStyle=lite(e[1],.45);g.lineWidth=w*.05;g.stroke()});
  g.strokeStyle=rgba('#ff5fa2',.5);g.lineWidth=w*.12;g.beginPath();g.moveTo(pxl+w*.18,y0+w*.04);g.lineTo(pxl+pw-w*.18,y0+w*.04);g.stroke();g.strokeStyle='#ffd7ea';g.lineWidth=w*.04;g.stroke();g.restore();
  c.pad=pad;c.key=key;WALLC=c;return c}
-function drawWall(t){var c=wallCache(),g=ctx,sh=WALL.shk>0?(Math.random()-.5)*WALL.shk*3*KB:0,x=WALL.x+sh;
+function drawWall(t){var g=ctx,sh=WALL.shk>0?(Math.random()-.5)*WALL.shk*3*KB:0,x=WALL.x+sh;
  shadowE(WALL.x,WW*1.6);
  g.save();g.globalCompositeOperation='lighter';glow(g,x-WW/2,Yg-WH*.5,WW*1.2,CARS[0].c,.18+hype*.15);glow(g,x+WW/2,Yg-WH*.5,WW*1.2,CARS[1].c,.18+hype*.15);g.restore();
- g.save();g.translate(x,Yg);g.rotate(WALL.tilt);g.drawImage(c,-WW/2-c.pad,-WH-c.pad,c.lw,c.lh);
+ g.save();g.translate(x,Yg);g.rotate(WALL.tilt);if(window.WallSteel&&WallSteel.draw(g,t,WW,WH)){g.restore();return}var c=wallCache();g.drawImage(c,-WW/2-c.pad,-WH-c.pad,c.lw,c.lh);
  /* мигалка наверху */
  var on=Math.floor(t/280)&1,bw=Math.max(2,WW*.3),bh=Math.max(1.4,WW*.18);rr(g,-bw/2,-WH-bh,bw,bh,bh*.3);g.fillStyle=on?'#ffb14a':'#a8501a';g.fill();g.lineWidth=.4;g.strokeStyle=INK;g.stroke();
  if(on){g.globalCompositeOperation='lighter';glow(g,0,-WH-bh*.5,WW*1.1,'#ff9a3c',.55)}
@@ -1052,13 +1062,16 @@ function drawBoard(t){var g=ctx,i;
  txtV(g,'TARGET '+GOAL,GW-3,by+bh+7.4,6.4,'#ffcf4a','right','rgba(10,2,20,.85)')}
 function cnt(g,n,x,y){txtV(g,'×'+n,x,y,8.5,'#ffe27a','center')}
 function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
+ var customArena=!!(window.WallArenas&&WallArenas.draw(g,t,GW,GH,SB,Yg,RS,hype));
+ if(!customArena){
  g.drawImage(BG,0,0,BG.lw,BG.lh);
  if(CROWD.length){var cr=CROWD[Math.floor(cft)%CROWD.length];g.drawImage(cr,0,CT,cr.lw,cr.lh)}
  /* вспышки камер на трибуне */
  if(Math.random()<.05+hype*.8){var fx=Math.random()*GW,fy=CT+(CB-CT)*(.52+Math.random()*.44);g.save();g.globalCompositeOperation='lighter';glow(g,fx,fy,3+Math.random()*2,'#ffffff',.95);g.restore()}
+ }
  /* территория каждого игрока подсвечивается его цветом — граница идёт по стене */
- var wx=Math.max(0,Math.min(GW,WALL.x));
- [[0,wx,CARS[0].c],[wx,GW,CARS[1].c]].forEach(function(z){if(z[1]-z[0]<=0)return;var tg=g.createLinearGradient(0,PT,0,GH);tg.addColorStop(0,rgba(z[2],0));tg.addColorStop(1,rgba(z[2],.22));g.fillStyle=tg;g.fillRect(z[0],PT,z[1]-z[0],GH-PT)});
+ var wx=Math.max(0,Math.min(GW,WALL.x)),zoneTop=customArena?WallArenas.floorTop(SB,GH,Yg):PT;
+ [[0,wx,CARS[0].c],[wx,GW,CARS[1].c]].forEach(function(z){if(z[1]-z[0]<=0)return;var tg=g.createLinearGradient(0,zoneTop,0,GH);tg.addColorStop(0,rgba(z[2],0));tg.addColorStop(1,rgba(z[2],.22));g.fillStyle=tg;g.fillRect(z[0],zoneTop,z[1]-z[0],GH-zoneTop)});
  drawWall(t);
  for(i=0;i<2;i++)drawPlayer(i,t);
  drawBoard(t);
@@ -1089,7 +1102,7 @@ function pushUI(t){var c=mkC(24,24,4),g=c.g,n=t+1,col=['#ffffff','#38e1ff','#ffc
   g.lineJoin='round';g.lineWidth=1.6;g.strokeStyle='#14071f';g.stroke();g.fillStyle=col;g.fill()}
  return c.toDataURL()}
 /* маленькая стена для окна победы */
-function miniWall(q,cx,base,t){var w=6,h=22,x=cx-w/2,y=base-h;glow(q,cx,base-h*.5,12,'#ff9a3c',.25);
+function miniWall(q,cx,base,t){if(window.WallSteel){q.save();q.translate(cx,base);var ok=WallSteel.draw(q,t,5.6,27);q.restore();if(ok)return}var w=6,h=22,x=cx-w/2,y=base-h;glow(q,cx,base-h*.5,12,'#ff9a3c',.25);
  q.fillStyle='#cfc8dc';q.fillRect(x-1,base-4,w+2,4);q.fillStyle='#ffcf2e';q.fillRect(x-1,base-3,w+2,1.2);
  rr(q,x,y,w,h-4,1);var g2=q.createLinearGradient(x,0,x+w,0);g2.addColorStop(0,shade(CARS[0].c,.45));g2.addColorStop(.5,'#1d0a2c');g2.addColorStop(1,shade(CARS[1].c,.45));q.fillStyle=g2;q.fill();q.lineWidth=.5;q.strokeStyle='#14071f';q.stroke();
  txtV(q,'VS',cx,y+5,3.4,'#ffe27a','center','#3a0a2a');
