@@ -233,6 +233,7 @@ html.app #fsb{display:none}
 </style>
 <script src="/commentator.js"></script>
 <script src="/gta-stadiums.js"></script>
+<script src="/gta-ballfx.js"></script>
 <script src="/gta-outfits.js"></script>
 </head>
 <body>
@@ -290,6 +291,14 @@ html.app #fsb{display:none}
   </div>
   <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="gta-stadium-snow" checked style="width:auto"> Анимированный снег (Aurora Valley)</label>
   <p class="hint" id="gta-stadium-status" aria-live="polite"></p>
+  <h3>⚡ Мячи и эффекты</h3>
+  <div class="row trow" id="gta-ballfx-options" style="flex-wrap:wrap">
+    <button data-ballfx="neon" aria-pressed="false">Neon Strike</button>
+    <button data-ballfx="molten" aria-pressed="false">Molten Power</button>
+    <button data-ballfx="aurora" aria-pressed="false">Aurora Pulse</button>
+    <button data-ballfx="classic" aria-pressed="false">Классика</button>
+  </div>
+  <p id="gta-ballfx-status" class="hint" aria-live="polite"></p>
   <h3>⚽ Очки за мяч</h3>
   <p class="hint">Чем дороже подарок, тем больше мяч и тем больше очков. Цель — <span class="goalv">5 000</span> очков.</p>
   <div class="row trow ptrow" id="ptrow"></div>
@@ -468,7 +477,8 @@ function pixEmoji(e){return emoCanvas(e).toDataURL()}
 /* ================= МЯЧ ================= */
 var ICO=(function(){var f=(1+Math.sqrt(5))/2,v=[];[-1,1].forEach(function(a){[-1,1].forEach(function(b){v.push([0,a,b*f],[a,b*f,0],[a*f,0,b])})});
  return v.map(function(p){var l=Math.sqrt(p[0]*p[0]+p[1]*p[1]+p[2]*p[2]);return[p[0]/l,p[1]/l,p[2]/l]})})();
-function ballV(g,x,y,r,ang,gold){if(r<.3)return;g.save();g.translate(x,y);
+function gtaBallFxOn(){return !!(window.GTABallFX&&GTABallFX.active())}
+function ballV(g,x,y,r,ang,gold,tier){if(r<.3)return;if(gtaBallFxOn()&&GTABallFX.ball(g,x,y,r,ang,tier==null?(gold?2:0):tier))return;g.save();g.translate(x,y);
  var gr=g.createRadialGradient(-r*.35,-r*.42,r*.08,0,0,r);
  if(gold){gr.addColorStop(0,'#fffbe0');gr.addColorStop(.4,'#ffd24a');gr.addColorStop(1,'#a8560c')}else{gr.addColorStop(0,'#ffffff');gr.addColorStop(.55,'#eef0f7');gr.addColorStop(1,'#9aa0b8')}
  g.beginPath();g.arc(0,0,r,0,6.2832);g.fillStyle=gr;g.fill();
@@ -486,7 +496,14 @@ function ballV(g,x,y,r,ang,gold){if(r<.3)return;g.save();g.translate(x,y);
  g.beginPath();g.ellipse(-r*.36,-r*.44,r*.3,r*.17,-.6,0,6.2832);g.fillStyle='rgba(255,255,255,.7)';g.fill();
  g.lineWidth=Math.max(.35,r*.09);g.strokeStyle='rgba(14,4,26,.9)';g.beginPath();g.arc(0,0,r,0,6.2832);g.stroke();
  g.restore()}
-function ballUI(d,gold){var c=mkC(d+2,d+2,8);ballV(c.g,(d+2)/2,(d+2)/2,d/2,.5,gold);return c.toDataURL()}
+function ballUI(d,gold,tier){var c=mkC(d+2,d+2,8);ballV(c.g,(d+2)/2,(d+2)/2,d/2,.5,gold,tier);return c.toDataURL()}
+function refreshBallFxUI(){
+ PIMG={};PDIRTY=[true,true];FL=[];BOLTS=[];KFL=0;
+ BALLUI=[7,10,14].map(function(d,t){return ballUI(d,t===2,t)});
+ for(var j=0;j<3;j++){document.querySelectorAll('#gifts .bl'+j).forEach(function(e){e.src=BALLUI[j]});var p=document.querySelectorAll('#ptrow label img')[j];if(p)p.src=BALLUI[j];
+  for(var i=0;i<2;i++){var m=document.querySelector('#mr'+i+'_'+j+' .bli');if(m)m.src=BALLUI[j]}}
+}
+window.addEventListener('gta-ballfx-change',refreshBallFxUI);
 
 /* ================= ЛЮДИ (векторный «комикс» с обводкой) ================= */
 var INK='#14071f';
@@ -721,7 +738,7 @@ function resize(){
 function initGfx(){
  PAL=[palP(0),palP(1)];PH=[0,1].map(function(i){return Object.assign({},PAL_H,{sh:CARS[i].c,acc:CARS[i].c})});
  CUP=cupV();var cc=document.getElementById('cup');cc.width=200;cc.height=200;
- BALLUI=[7,10,14].map(function(d,t){return ballUI(d,t===2)});
+ BALLUI=[7,10,14].map(function(d,t){return ballUI(d,t===2,t)});
  ovBuild();ovUI(0);ovUI(1);
  resize();
  if(window.ResizeObserver)new ResizeObserver(resize).observe(wrap);
@@ -793,6 +810,7 @@ function handY(r){return Yg-31*KP+14*KP-r*.4}
 var autoWas=false,MATCH={round:1,wins:[0,0],hist:[],tp:[0,0],tb:[0,0]},RB=null;
 function start(){MATCH={round:1,wins:[0,0],hist:[],tp:[0,0],tb:[0,0]};donors={};resetRound();rsUI();roundBanner('ROUND 1','',1400);if(window.CMT)CMT.ev('matchStart')}
 function resetRound(){
+ if(window.GTABallFX)GTABallFX.reset();
  setGoal();pts=[0,0];shown=[0,0];balls=[0,0];dispF=[0,0];TM.left=TM.dur;TM.run=false;BAR.f=.5;winShow=false;document.getElementById('whd').style.display='none';document.getElementById('whd2').style.display='none';over=false;winner=-1;finishing=null;
  SD=[newSide(),newSide()];helpers=[];flights=[];pops=[];sparks=[];PILE=[[],[]];PDEF=[[],[]];PDIRTY=[true,true];FL=[];BOLTS=[];KFL=0;bins=[{o:0,v:0},{o:0,v:0}];hit=[0,0];hype=0;winP=-1;
  if(typeof AU!=='undefined')AU.mode='race';
@@ -823,6 +841,7 @@ function launch(i,bx,by){var S=SD[i],c=S.cur,r=bR(c.tier),o=1-i;
  var x0=bx!=null?bx:spotX(i,c.tier),y0=by!=null?by:Yg-r,y1=BT-r+kb,peak=Math.min(Math.max(SB+8+r,BT-26*K),Math.min(y0,y1)-8*KP),H=(y0+y1)/2-peak;
  flights.push({side:i,c:c,r:r,x0:x0,y0:y0,x1:PX[o],y1:y1,H:H,t:0,T:.95/Math.sqrt(S.sp),drop:false,tr:[],x:x0,y:y0,vy:0});
  S.ball=null;sfxKick(c.tier);if(c.tier===1)S.pj=1;hype=Math.min(1,hype+.05);
+ if(gtaBallFxOn()){GTABallFX.burst("kick",x0,y0,r,c.tier,i);return}
  if(c.tier===1){for(var k=0;k<18;k++){var a=-Math.PI/2+(Math.random()-.5)*2.6;flame(x0,y0,Math.cos(a)*(20+Math.random()*50)*KP,Math.sin(a)*(20+Math.random()*50)*KP,.35+Math.random()*.3,r*.9)}}
  if(c.tier===2){for(var k2=0;k2<30;k2++){var a2=-Math.PI/2+(Math.random()-.5)*3;flame(x0,y0,Math.cos(a2)*(25+Math.random()*70)*KP,Math.sin(a2)*(25+Math.random()*70)*KP,.4+Math.random()*.35,r*.9,GOLD)}}}
 /* ===== эффекты: синее пламя (средний мяч) и золотые молнии (большой мяч) ===== */
@@ -833,6 +852,7 @@ function boltPath(b){var pts=[[b.x,b.y]],n=5+Math.floor(Math.random()*3),ca=Math
  b.br=null;if(Math.random()<.6){var m=pts[2+Math.floor(Math.random()*(pts.length-3))],a2=b.a+(Math.random()<.5?-.7:.7),l2=b.len*.35;b.br=[m,[m[0]+Math.cos(a2)*l2,m[1]+Math.sin(a2)*l2]]}}
 function bolt(x,y,a,len,l,big){var b={x:x,y:y,a:a,len:len,l:l,ml:l,big:big,rt:0};boltPath(b);BOLTS.push(b);if(BOLTS.length>40)BOLTS.shift()}
 function fxPart(dt){
+ if(gtaBallFxOn()){GTABallFX.step(dt);return}
  flights.forEach(function(f){if(f.drop)return;var t=f.c.tier;
   if(t===1){for(var k=0;k<2;k++)flame(f.x+(Math.random()-.5)*f.r,f.y+(Math.random()-.5)*f.r,(Math.random()-.5)*20*KP-DIR[f.side]*25*KP,-(15+Math.random()*30)*KP,.28+Math.random()*.2,f.r*(.7+Math.random()*.5))}
   if(t===2){for(var k3=0;k3<3;k3++)flame(f.x+(Math.random()-.5)*f.r*1.2,f.y+(Math.random()-.5)*f.r*1.2,(Math.random()-.5)*24*KP-DIR[f.side]*30*KP,-(18+Math.random()*36)*KP,.32+Math.random()*.24,f.r*(.7+Math.random()*.6),GOLD)}});
@@ -853,8 +873,9 @@ function land(f){var i=f.side,o=1-i,c=f.c;
  bins[o].v+=DIR[i]*(18+c.tier*22)*KB;
  if(c.tier===0)SD[i].cheer=.8;
  pops.push({x:PX[o]+bins[o].o,y:BT-5*K,s:'+'+c.pts,n:c.n,t:0,big:c.tier===2,ic:giftIc(i,c.tier),nk:nickCanvas(c.user)});if(pops.length>12)pops.shift();
+ if(gtaBallFxOn())GTABallFX.burst('hit',PX[o]+bins[o].o,BT,f.r,c.tier,i);
  var pal=[CARS[i].c,'#ffffff','#ffd23f'];
- for(var k=0;k<8+c.tier*12;k++){var a=-Math.PI*Math.random(),v=(30+Math.random()*70)*K*(c.tier===2?1.4:1);
+ if(!gtaBallFxOn())for(var k=0;k<8+c.tier*12;k++){var a=-Math.PI*Math.random(),v=(30+Math.random()*70)*K*(c.tier===2?1.4:1);
   sparks.push({x:PX[o]+bins[o].o,y:BT,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c:pal[k%3],l:.6+Math.random()*.5})}
  hype=Math.min(1,hype+.15+c.tier*.3);sfxIn(c.tier);if(window.CMT)CMT.ev('ballIn',{tier:c.tier});
  if(winner===i&&shown[i]>=GOAL&&!finishing)finishing={w:i,t:0,shown:false};
@@ -899,8 +920,9 @@ function jgStep(i,dt){var S=SD[i],C=S.jg,b=S.ball;if(!C)return;C.t+=dt*Math.min(
 function jgPose(i){var C=SD[i].jg;if(C.ph==='toss')return 'jugI';if(C.ph==='f')return 'followB';
  if(C.k<3)return C.t<.1?'jugF':'jugI';var u=C.t/.6;return u<.1?'jugF':u<.55?'jugI':u<.9?'windB':'kickB'}
 function landQuake(i,tier){QK.amp=tier===2?4.5:2.8;QK.t0=performance.now();QK.dur=tier===2?650:450;hype=Math.min(1,hype+.3);sfxThud(tier);
+ if(gtaBallFxOn())GTABallFX.burst('land',PX[i],Yg-KP,Math.max(2,4*KP),tier,i);
  var cols=['#8a5a2a','#6b4420','#a8783c','#2f9a45','#37a54d','#d8f0dc'];
- for(var k=0;k<14+tier*10;k++){var a=-Math.PI*Math.random(),v=(25+Math.random()*60)*KP;sparks.push({x:PX[i]+(Math.random()-.5)*14*KP,y:Yg-KP,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.7,c:cols[k%cols.length],l:.35+Math.random()*.35})}}
+ if(!gtaBallFxOn())for(var k=0;k<14+tier*10;k++){var a=-Math.PI*Math.random(),v=(25+Math.random()*60)*KP;sparks.push({x:PX[i]+(Math.random()-.5)*14*KP,y:Yg-KP,vx:Math.cos(a)*v,vy:Math.sin(a)*v*.7,c:cols[k%cols.length],l:.35+Math.random()*.35})}}
 function updSides(dt){timerTick(dt);jumpStep(0,dt);jumpStep(1,dt);
  for(var i=0;i<2;i++){var S=SD[i];S.sp=Math.min(4,1+S.q.length*.5);if(S.cheer>0)S.cheer-=dt;
   if(S.st==='idle'){if(S.q.length&&!finishing){S.cur=S.q.shift();var h={side:i,x:DIR[i]>0?-20*KP:GW+20*KP,dir:DIR[i],mode:'in',carry:true,tier:S.cur.tier,n:S.cur.n,user:S.cur.user,wt:0};helpers.push(h);S.h=h;S.st='wait'}}
@@ -926,13 +948,13 @@ function updSides(dt){timerTick(dt);jumpStep(0,dt);jumpStep(1,dt);
  helpers=helpers.filter(function(h){return !(h.mode==='out'&&(h.x<-30*KP||h.x>GW+30*KP))});
  flights.forEach(function(f){var o=1-f.side;
   if(!f.drop){f.t+=dt;var u=Math.min(1,f.t/f.T);f.x=f.x0+(f.x1+bins[o].o-f.x0)*u;f.y=Math.max(f.r+1,f.y0+(f.y1-f.y0)*u-4*f.H*u*(1-u));
-   f.tr.unshift([f.x,f.y]);if(f.tr.length>9)f.tr.pop();if(u>=1){f.drop=true;f.vy=40*K}}
+   f.tr.unshift([f.x,f.y]);if(f.tr.length>(gtaBallFxOn()?48:9))f.tr.pop();if(u>=1){f.drop=true;f.vy=40*K}}
   else{f.vy+=300*K*dt;f.y+=f.vy*dt;f.x=f.x1+bins[o].o;if(f.tr.length)f.tr.pop();if(f.y>BT+8*kb+f.r){f.done=true;land(f)}}});
  flights=flights.filter(function(f){return !f.done});
 }
 /* ================= РИСОВАНИЕ ================= */
 function shadowE(x,w){var g=ctx;g.fillStyle='rgba(30,4,40,.34)';g.beginPath();g.ellipse(x,Yg-.1*K,w/2,Math.max(.8,K*.95),0,0,6.2832);g.fill()}
-function drawBall(t,x,y,f){var r=bR(t);if(t===2)glow(ctx,x,y,r*2.6,'#ffcf4a',.38);else if(t===1)glow(ctx,x,y,r*2.2,'#38e1ff',.28);ballV(ctx,x,y,r,f*.3,t===2)}
+function drawBall(t,x,y,f){var r=bR(t);if(!gtaBallFxOn()){if(t===2)glow(ctx,x,y,r*2.6,'#ffcf4a',.38);else if(t===1)glow(ctx,x,y,r*2.2,'#38e1ff',.28)}ballV(ctx,x,y,r,f*.3,t===2,t)}
 function binX(j){return PX[j]+bins[j].o}
 /* ===== куча мячей в корзине: каждый забитый мяч реально падает и ложится на другие =====
    размер мяча в корзине ~ корень из его очков, так что полная корзина ≈ цель матча */
@@ -940,7 +962,7 @@ var PILE=[[],[]],PDEF=[[],[]],PD=[3,5,8],PIMG={};
 function pileSizes(){var A=0,fl=BHH-3*kb;for(var y=2*kb;y<fl;y++)A+=2*Math.max(0,HW[y]-kb);
  PD=[0,1,2].map(function(t){return Math.max(3,Math.round(2*Math.sqrt(.6*A*PTS[t]/GOAL/Math.PI)))});
  PIMG={};for(var j=0;j<2;j++){var d=PDEF[j];PILE[j]=[];d.forEach(function(e){pilePlace(j,e,false,0)});PILE[j].forEach(function(b){b.st=true;b.bn=2});PDIRTY[j]=true}}
-function pileImg(t,a){var k=t+'|'+a+'|'+PD[t];if(PIMG[k])return PIMG[k];var d=PD[t],c=mkC(d+1,d+1);ballV(c.g,(d+1)/2,(d+1)/2,d/2,a*1.0472,t===2);return PIMG[k]=c}
+function pileImg(t,a){var k=t+'|'+a+'|'+PD[t];if(PIMG[k])return PIMG[k];var d=PD[t],c=mkC(d+1,d+1);ballV(c.g,(d+1)/2,(d+1)/2,d/2,a*1.0472,t===2,t);return PIMG[k]=c}
 function settle(P,r,x){var fl=BHH-3*kb,y=fl-r;
  for(var it=0;it<4;it++){y=fl-r;
   for(var k=0;k<P.length;k++){var q=P[k],dx=x-q.x,dd=r+q.r-.4;if(Math.abs(dx)<dd){var yc=q.y-Math.sqrt(dd*dd-dx*dx);if(yc<y)y=yc}}
@@ -1103,7 +1125,7 @@ function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
    lx=KP*3.5*(kf==='w'?Math.min(1,kt/.2):kf==='k'?1:Math.max(0,1-kt/.25));if(kf==='k')p='kickLow'}
   rot*=DIR[i];lx*=DIR[i];
   /* золотое сияние у вертушки */
-  if(J&&J.tier===2&&!J.landed){g.save();g.globalCompositeOperation='lighter';glow(g,PX[i],y+16*KP,20*KP,'#ffb347',.35);g.restore()}
+  if(J&&J.tier===2&&!J.landed){if(gtaBallFxOn())GTABallFX.aura(g,PX[i],y+16*KP,20*KP,t,i);else{g.save();g.globalCompositeOperation='lighter';glow(g,PX[i],y+16*KP,20*KP,'#ffb347',.35);g.restore()}}
   var Sh=(window.GTAOutfits?GTAOutfits.headScale(i):11)*KP,hh=rcy-(y+8.5*KP-Sh/2),hx2=PX[i]+lx+KP*.5+Math.sin(rot)*hh,hy2=rcy-Math.cos(rot)*hh;var Sw=Sh*Math.max(.35,Math.abs(sxs));place(OV.hd[i],hx2-Sw/2,hy2-Sh/2,Sw,Sh);OV.hd[i].classList.toggle('bk',!!bk);
   /* вертушка как в карате: разворот вокруг вертикальной оси (сжатие и зеркало по горизонтали) */
   var body=function(fn){if(rot){ctx.save();ctx.translate(PX[i]+lx,rcy);ctx.rotate(rot);ctx.translate(-(PX[i]+lx),-rcy)}
@@ -1116,10 +1138,10 @@ function draw(t){var g=ctx,i;g.setTransform(RS,0,0,RS,0,0);
   if(S.ball&&S.cur.n>1)cnt(g,S.cur.n,S.ball.x,S.ball.y-bR(S.cur.tier)-4)}
  /* табло рисуем раньше: мячи, пламя и очки пролетают поверх полосы прогресса */
  drawBoard(t);
- drawFlames(g);
+ if(gtaBallFxOn())GTABallFX.drawEvents(g,t,GW,GH,SB+4);else drawFlames(g);
  /* летящие мячи со шлейфом */
  flights.forEach(function(f){if(f.drop)return;var tr=f.tr,tier=f.c.tier,col=tier===2?'#ffcf4a':tier===1?'#38e1ff':'#ffffff';
-  if(tr.length>1){g.save();g.globalCompositeOperation='lighter';g.lineCap='round';for(var k=1;k<tr.length;k++){var a=1-k/tr.length;
+  if(gtaBallFxOn())GTABallFX.trail(g,f,t);else if(tr.length>1){g.save();g.globalCompositeOperation='lighter';g.lineCap='round';for(var k=1;k<tr.length;k++){var a=1-k/tr.length;
     g.strokeStyle=rgba(col,(tier?.55:.35)*a);g.lineWidth=f.r*(tier===2?1.6:tier===1?1.3:.9)*a;g.beginPath();g.moveTo(tr[k-1][0],tr[k-1][1]);g.lineTo(tr[k][0],tr[k][1]);g.stroke()}g.restore()}
   drawBall(tier,f.x,f.y,f.t*24*DIR[f.side]);
   if(f.c.n>1)cnt(g,f.c.n,f.x,f.y-f.r-4)});
