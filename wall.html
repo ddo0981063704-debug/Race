@@ -242,6 +242,8 @@ html.app #fsb{display:none}
 <!-- WALL OUTFITS 1/5 -->
 <!-- WALL OUTFITS FOOTBALL FRAME ENGINE V3 -->
 <script src="/wall-outfits.js?v=3"></script>
+<!-- WALL MOTION V5 ULTRA -->
+<script src="/wall-motion-ultra.js?v=1"></script>
 <!-- WALL ARENAS 2/6 -->
 <style id="wall-arena-picks-css">
 #wall-arena-options i{background-image:url(/wall-arena-thumbs.webp?v=1)}
@@ -1015,7 +1017,8 @@ function drawWall(t){var g=ctx,sh=WALL.shk>0?(Math.random()-.5)*WALL.shk*3*KB:0,
  var on=Math.floor(t/280)&1,bw=Math.max(2,WW*.3),bh=Math.max(1.4,WW*.18);rr(g,-bw/2,-WH-bh,bw,bh,bh*.3);g.fillStyle=on?'#ffb14a':'#a8501a';g.fill();g.lineWidth=.4;g.strokeStyle=INK;g.stroke();
  if(on){g.globalCompositeOperation='lighter';glow(g,0,-WH-bh*.5,WW*1.1,'#ff9a3c',.55)}
  g.restore()}
-function wallDrawOutfit(g,i,p,x,dir,y,k){
+function wallDrawOutfit(g,i,p,x,dir,y,k,P){
+ if(window.WallMotion&&WallMotion.draw(g,i,p,x,dir,y,k,P))return;
  if(window.WallOutfits&&WallOutfits.draw(g,i,p,x,dir,y,k))return;
  figV(g,PAL[i],POSES[p],x,dir,y,k);
 }
@@ -1035,9 +1038,10 @@ function drawPlayer(i,t){var P=PL[i];if(!P||P.out||P.x==null){if(OV.hd[i])place(
  else{p=(Math.floor(P.ph/(5*KP))%2)?'pushB':'pushA';if(P.sh<=0&&!finishing)bob=(Math.random()-.5)*.35*KP}
  shadowE(P.x,16*KP);
  if(P.sh>0&&P.tier>0){if(window.WallFX){WallFX.charge(g,P.x,Yg-16*KP,KP,t,i,P.tier,CARS[i].c,P.sv&&P.sv.ph)}else{g.save();g.globalCompositeOperation='lighter';glow(g,P.x,Yg-16*KP,22*KP,P.tier===2?'#ffb347':'#38e1ff',.3);g.restore()}}
+ if(window.WallMotion)bob=WallMotion.bob(P,KP,bob,p);
  var px=P.x,py=Yg-KP,r=lean*fd;
  g.save();if(r){g.translate(px,py);g.rotate(r);g.translate(-px,-py)}
- wallDrawOutfit(g,i,p,px-.5*KP,fd,y+bob,KP);g.restore();
+ wallDrawOutfit(g,i,p,px-.5*KP,fd,y+bob,KP,P);g.restore();
  var ly=y+bob+3*KP,c=Math.cos(r),s=Math.sin(r),hx=px-(ly-py)*s,hy=py+(ly-py)*c;
  place(OV.hd[i],hx-5.5*KP,hy-5.5*KP,11*KP,11*KP);OV.hd[i].classList.remove('bk');
  if(P.mode==='sit'&&P.sit>=1){for(var k=0;k<3;k++){var a=t/260+k*2.094,sx2=hx+Math.cos(a)*7*KP,sy2=hy-7.5*KP+Math.sin(a)*2*KP;g.save();g.translate(sx2,sy2);g.rotate(t/200+k);g.fillStyle=k===1?'#ffffff':'#ffe27a';g.strokeStyle=INK;g.lineWidth=.35*KP;g.beginPath();
