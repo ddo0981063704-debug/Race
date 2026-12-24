@@ -200,6 +200,9 @@ const server = http.createServer((req, res) => {
     '/ball.webmanifest': 'application/manifest+json', '/ball-180.png': 'image/png', '/ball-192.png': 'image/png', '/ball-512.png': 'image/png' };
   // спрайты машин для /race
   if (url.pathname === '/race_arcade_cars_spritesheet.png') return serve(req, res, path.join(__dirname, 'race_arcade_cars_spritesheet.png'), 'image/png', 'public, max-age=604800');
+  // LIVE GAMES ART MENU V1
+  if (/^\/menu-covers\/(race-pix|football-pix|football-gta|wall-gta|race-gta|fishing-gta)\.webp$/.test(url.pathname)) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), 'image/webp', 'public, max-age=86400');
+  if (url.pathname === '/menu-covers/live-menu.woff') return serve(req, res, path.join(__dirname, 'menu-covers', 'live-menu.woff'), 'font/woff', 'public, max-age=86400');
   if (STATIC[url.pathname]) return serve(req, res, path.join(__dirname, url.pathname.slice(1)), STATIC[url.pathname], 'public, max-age=86400');
   // Original GTA Football outfit assets (exact allowlist).
   // WALL OUTFITS 1/5

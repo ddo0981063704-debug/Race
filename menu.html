@@ -2,45 +2,117 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Games">
-<meta name="theme-color" content="#0b0315">
+<meta name="apple-mobile-web-app-title" content="Live Games">
+<meta name="theme-color" content="#111426">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
-<title>Choose a game</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap" rel="stylesheet">
+<title>Live Games</title>
+<!-- LIVE GAMES ART MENU V1 -->
 <style>
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden}
-body{color:#fff;font-family:Oswald,'Arial Narrow',Impact,sans-serif;background:#0b0315;
- background-image:radial-gradient(120% 60% at 50% -10%,rgba(255,94,150,.35),transparent 60%),radial-gradient(90% 50% at 100% 110%,rgba(56,225,255,.2),transparent 60%),linear-gradient(180deg,#1e0830,#0b0315);
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
- padding:calc(16px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
-h1{margin:0;font-size:clamp(26px,8vw,40px);letter-spacing:3px;text-align:center;text-shadow:0 0 12px rgba(255,95,162,.7),0 3px 0 #000}
-.games{display:flex;flex-direction:column;gap:16px;width:min(100%,440px)}
-a.g{display:flex;align-items:center;justify-content:space-between;gap:12px;text-decoration:none;color:#fff;font-size:clamp(17px,5.4vw,26px);letter-spacing:1px;white-space:nowrap;
- padding:22px 22px;border-radius:18px;border:2px solid var(--c);background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,0) 50%),var(--bg);
- box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent),0 6px 0 rgba(0,0,0,.55);text-shadow:0 2px 0 rgba(0,0,0,.6);transition:transform .08s}
-a.g:active{transform:translateY(4px);box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent),0 2px 0 rgba(0,0,0,.55)}
-a.g span{font-size:.8em;opacity:.9}
-.r{--c:#ffd23f;--bg:#2a2250}
-.f{--c:#3fe07a;--bg:#14402a}
-.v{--c:#ff5fa2;--bg:linear-gradient(90deg,#5c1a6e,#d63f7e 60%,#ff8a5c)}
+@font-face {
+  font-family: LiveMenu;
+  src: url("/menu-covers/live-menu.woff") format("woff");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+* { box-sizing: border-box; }
+html { color-scheme: dark; min-height: 100%; background: #101426; }
+body {
+  min-height: 100vh; min-height: 100svh; margin: 0;
+  background: radial-gradient(circle at 6% 3%, rgba(190,64,139,.23), transparent 33%),
+              radial-gradient(circle at 98% 100%, rgba(35,95,184,.27), transparent 40%),
+              linear-gradient(145deg,#201435 0%,#101426 43%,#070c19 100%);
+  color: #f7f6ff;
+  font-family: LiveMenu, "Arial Narrow", Arial, sans-serif;
+  font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: calc(16px + env(safe-area-inset-top,0px)) max(16px, env(safe-area-inset-right,0px))
+           calc(36px + env(safe-area-inset-bottom,0px)) max(16px, env(safe-area-inset-left,0px));
+  padding-bottom: calc(36px + 8svh + env(safe-area-inset-bottom,0px));
+  -webkit-tap-highlight-color: transparent;
+}
+main { width: min(100%,398px); }
+h1 {
+  margin: 0 0 30px; text-align: center; line-height: 1.15;
+  font-size: clamp(25px, 7.675vw, 33px); font-weight: 700;
+}
+.games { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.game-card {
+  position: relative; display: block; min-width: 0;
+  aspect-ratio: 193 / 112;
+  border: 1.5px solid var(--accent);
+  border-radius: 13px; overflow: hidden;
+  background: #151a31; color: #fff; text-decoration: none;
+  isolation: isolate; touch-action: manipulation;
+  transition: transform .14s ease, filter .14s ease;
+}
+.game-card > img {
+  position: absolute; inset: 0;
+  display: block; width: 100%; height: 100%; object-fit: cover; object-position: center;
+}
+.game-card::after {
+  content: ""; position: absolute; inset: 48% 0 0; z-index: 0;
+  background: linear-gradient(to bottom,rgba(5,8,21,0),rgba(5,8,21,.47) 45%,rgba(5,8,21,.94));
+  pointer-events: none;
+}
+.game-card span {
+  position: absolute; z-index: 1; left: 9px; right: 6px; bottom: 7px;
+  font-size: clamp(10px, 3.15vw, 14px); line-height: 1.05; white-space: nowrap;
+  font-weight: 700; text-shadow: 0 1px 3px #000, 0 1px 1px #000;
+}
+.game-card:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.game-card:active { transform: scale(.975); filter: brightness(1.12); }
+@media (hover: hover) {
+  .game-card:hover { filter: brightness(1.1); transform: translateY(-2px); }
+}
+@media (min-width: 700px) {
+  main { width: min(100%,640px); }
+  h1 { font-size: 38px; margin-bottom: 36px; }
+  .games { gap: 16px; }
+  .game-card { border-radius: 17px; }
+  .game-card span { left: 13px; bottom: 12px; font-size: 20px; }
+}
+@media (max-width: 350px) {
+  .games { gap: 9px; }
+  .game-card span { left: 5px; right: 4px; bottom: 6px; font-size: clamp(9px,3.06vw,11px); }
+}
+@media (prefers-reduced-motion: reduce) { .game-card { transition: none; } }
 </style>
 </head>
 <body>
-<h1>CHOOSE A GAME</h1>
-<div class="games">
-  <a class="g r" href="/race">BATTLE RACE PIX <span>▶</span></a>
-  <a class="g f" href="/ball">BATTLE FOOTBALL PIX <span>▶</span></a>
-  <a class="g v" href="/gta">BATTLE FOOTBALL GTA <span>▶</span></a>
-  <a class="g v" href="/wall">BATTLE WALL GTA <span>▶</span></a>
-  <a class="g v" href="/racegta">BATTLE RACE GTA <span>▶</span></a>
-  <a class="g v" href="/fish">BATTLE FISHING GTA <span>▶</span></a>
-</div>
+<main>
+  <h1>LIVE GAMES</h1>
+  <nav class="games" aria-label="Live games">
+    <a class="game-card" style="--accent:#ffcd54" href="/race">
+      <img src="/menu-covers/race-pix.webp" alt="" width="716" height="354" decoding="async">
+      <span>BATTLE RACE PIX</span>
+    </a>
+    <a class="game-card" style="--accent:#6be7a6" href="/ball">
+      <img src="/menu-covers/football-pix.webp" alt="" width="715" height="354" decoding="async">
+      <span>BATTLE FOOTBALL PIX</span>
+    </a>
+    <a class="game-card" style="--accent:#5bd5ff" href="/gta">
+      <img src="/menu-covers/football-gta.webp" alt="" width="716" height="355" decoding="async">
+      <span>BATTLE FOOTBALL GTA</span>
+    </a>
+    <a class="game-card" style="--accent:#ff946e" href="/wall">
+      <img src="/menu-covers/wall-gta.webp" alt="" width="715" height="355" decoding="async">
+      <span>BATTLE WALL GTA</span>
+    </a>
+    <a class="game-card" style="--accent:#e17afa" href="/racegta">
+      <img src="/menu-covers/race-gta.webp" alt="" width="716" height="356" decoding="async">
+      <span>BATTLE RACE GTA</span>
+    </a>
+    <a class="game-card" style="--accent:#5cbcff" href="/fish">
+      <img src="/menu-covers/fishing-gta.webp" alt="" width="715" height="356" decoding="async">
+      <span>BATTLE FISHING GTA</span>
+    </a>
+  </nav>
+</main>
 </body>
 </html>
